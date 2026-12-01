@@ -162,6 +162,9 @@ The scripts in `dev/update-scripts-flow-2.x` and `dev/update-scripts-prop-2.x` r
 exports made on older NiFi versions. Each upgrade adds one mapping step for the target version, built from the
 comparator results of steps 11-12.
 
+The comparator writes an empty mapping as `{ }`, so do not compare the text with `{}`. Use
+`jq -e 'length == 0' <file>`, which exits with code 0 when the mapping is empty and 1 when it is not.
+
 Create files and steps only for `<TARGET>`, never for the versions skipped between `<CURRENT>` and `<TARGET>`: an
 upgrade from 2.10.0 to 2.12.0 adds step `12` and nothing for 2.11. The scripts apply a step to every export older than
 the step, so the one step covers the whole range. Leave the files and steps that already exist for other versions
@@ -169,30 +172,12 @@ unchanged, even for a version between `<CURRENT>` and `<TARGET>`.
 
 ### Patch upgrade
 
-The scripts choose steps by the minor version alone, so all patch versions of a minor version share one set of
-`_2_<TARGET_MINOR>` files, with the mappings up to the latest patch version upgraded to. A target of an earlier patch
-version gets those mappings too. If `<CURRENT>` and `<TARGET>` have the same major and minor parts, as in 2.7.0 to
-2.7.2:
+If `<CURRENT>` and `<TARGET>` differ only in the patch part, as in 2.7.0 to 2.7.2, check each of the four
+`*_2_<TARGET_MINOR>.json` files in `./upgrade-temp-data/nifi-property-comparison` with `jq -e 'length == 0' <file>`:
 
-- If all four `*_2_<TARGET_MINOR>.json` files in `./upgrade-temp-data/nifi-property-comparison` hold only `{}`, the
-  patch version renamed and removed nothing: change nothing in `dev/` and say so in the final report.
-- Otherwise, follow the rest of this step, with two differences:
-  - Where a `_2_<TARGET_MINOR>` file already exists in `dev/`, add the new entries to it under their components and
-    keep its existing entries, instead of replacing the file. A step renames each property once, so chain the
-    entries where an existing entry renames `A` to `B` and a new entry changes `B`, and keep the new entry as well:
-    - a new `B` to `C` rename in the same file: change the existing entry to rename `A` to `C`;
-    - a new `null` for `B` in the same file: change the existing entry to `null` for `A`. In
-      `upgradeConfig_2_<TARGET_MINOR>.json` this covers the approved `csRemoveWhenEmptyConfig` entries too, which
-      that file holds as `null`;
-    - a new `B` in a `RemoveWhenEmptyConfig` file: leave the flow script entry as it is, because the flow script
-      renames before it removes empty descriptors.
-
-    List every entry changed this way in the final report.
-  - Do not add the `steps` entry, the script blocks, or the README rows again where they already exist for
-    `<TARGET_MINOR>`.
-
-  In the final report, say that the new entries do not reach exports made on an earlier patch version of the same minor
-  version: an export made on 2.7.0 is not older than step `7`, so the scripts skip that step for it.
+- If all four are empty, change nothing in `dev/`, say so in the final report, and go to step 14.
+- Otherwise, show the user the entries and ask how to proceed before changing anything in `dev/`: the files for
+  `<TARGET_MINOR>` may already exist there.
 
 ### Flow exports script
 
@@ -209,7 +194,8 @@ property. A property that NiFi converts into a new property on import must stay 
 
    Entries that rename a property need no question. If no entry removes a property, ask nothing.
 2. Copy all four files from `./upgrade-temp-data/nifi-property-comparison` to `dev/update-scripts-flow-2.x`, without
-   the entries the user declined. Copy a file even when it holds only `{}`, and end every file with a newline:
+   the entries the user declined. Copy a file even when it is empty (`jq -e 'length == 0' <file>`), and end every
+   file with a newline:
    - `csPropConfig_2_<TARGET_MINOR>.json`
    - `procPropConfig_2_<TARGET_MINOR>.json`
    - `csRemoveWhenEmptyConfig_2_<TARGET_MINOR>.json`
@@ -225,14 +211,16 @@ property. A property that NiFi converts into a new property on import must stay 
 only when the target version renamed or removed a controller service or reporting task property.
 
 1. Merge `csPropConfig_2_<TARGET_MINOR>.json` with the `csRemoveWhenEmptyConfig_2_<TARGET_MINOR>.json` entries the
-   user approves. Take both files from `./upgrade-temp-data/nifi-property-comparison`, with the entries declined for
-   the flow script still in them: the controller service import decides its removals separately. Show the user, in
-   one message, the list of every `csRemoveWhenEmptyConfig` entry, grouped by component, and ask once which of them
-   the controller service import must remove. If the file holds no entries, ask nothing.
+   user approves, and write the result to `./upgrade-temp-data/upgradeConfig_2_<TARGET_MINOR>.json`. Take both files
+   from `./upgrade-temp-data/nifi-property-comparison`, with the entries declined for the flow script still in them:
+   the controller service import decides its removals separately. Show the user, in one message, the list of every
+   `csRemoveWhenEmptyConfig` entry, grouped by component, and ask once which of them the controller service import
+   must remove. If `jq -e 'length == 0' <file>` shows that the `csRemoveWhenEmptyConfig` file is empty, ask nothing.
    In this script a `null` value removes the property even when it carries a value.
-2. If the merged mapping is `{}`, skip the rest of this section, README included, and say so in the final report.
+2. If the merged mapping is empty (`jq -e 'length == 0' ./upgrade-temp-data/upgradeConfig_2_<TARGET_MINOR>.json`),
+   skip the rest of this section, README included, and say so in the final report.
    The README version range ends at the latest version that has an `upgradeConfig` file.
-3. Write the merged mapping to `dev/update-scripts-prop-2.x/upgradeConfig_2_<TARGET_MINOR>.json`, ending the file
+3. Copy the merged mapping to `dev/update-scripts-prop-2.x/upgradeConfig_2_<TARGET_MINOR>.json`, ending the file
    with a newline.
 4. In `analyzeAndUpdateNiFiExports.sh`, copy the blocks of the latest existing version and change them to
    `<TARGET_MINOR>`:
@@ -250,6 +238,12 @@ bash -n dev/update-scripts-flow-2.x/updateFlowExports.sh
 bash -n dev/update-scripts-prop-2.x/analyzeAndUpdateNiFiExports.sh
 shellcheck -x -P SCRIPTDIR dev/update-scripts-flow-2.x/updateFlowExports.sh \
   dev/update-scripts-prop-2.x/analyzeAndUpdateNiFiExports.sh
+```
+
+Also check each JSON file added or changed in both directories:
+
+```bash
+jq -e . <file> >/dev/null
 ```
 
 In the final report, list the files added and changed in both directories, and the removal entries the user
