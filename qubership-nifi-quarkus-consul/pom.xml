@@ -5,7 +5,7 @@
     <groupId>org.qubership.nifi</groupId>
     <artifactId>qubership-nifi-quarkus-consul</artifactId>
     <packaging>pom</packaging>
-    <version>2.10.2-SNAPSHOT</version>
+    <version>2.10.3-SNAPSHOT</version>
 
     <name>${project.groupId}:${project.artifactId}</name>
     <description>
@@ -50,7 +50,7 @@
         <quarkus.platform.version>3.33.3.3</quarkus.platform.version>
         <quarkus-plugin.version>3.33.3.3</quarkus-plugin.version>
         <core-quarkus-external-bom.version>1.0.9</core-quarkus-external-bom.version>
-        <netty.version>4.1.140.Final</netty.version>
+        <netty.version>4.1.141.Final</netty.version>
         <jackson.version>2.23.0</jackson.version>
         <!--test libraries versions-->
         <junit.jupiter.version>5.14.4</junit.jupiter.version>
@@ -60,7 +60,7 @@
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <pmd.version>3.28.0</pmd.version>
         <jacoco.version>0.8.14</jacoco.version>
-        <flatten-maven-plugin.version>1.9.0</flatten-maven-plugin.version>
+        <flatten-maven-plugin.version>1.10.0</flatten-maven-plugin.version>
     </properties>
 
     <dependencyManagement>
@@ -369,7 +369,7 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>versions-maven-plugin</artifactId>
-                <version>2.25.2</version>
+                <version>2.25.3</version>
             </plugin>
         </plugins>
     </build>
