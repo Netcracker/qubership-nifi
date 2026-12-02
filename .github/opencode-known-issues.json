@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "nifi-known-issues",
+  "agent": {
+    "nifi-known-issues": {
+      "description": "Classifies Apache NiFi Jira issues without tools.",
+      "mode": "primary",
+      "prompt": "{file:../.claude/skills/nifi-known-issues-skill/SKILL.md}",
+      "permission": {
+        "*": "deny"
+      }
+    }
+  }
+}

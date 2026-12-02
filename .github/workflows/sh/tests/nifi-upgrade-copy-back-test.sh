@@ -91,4 +91,29 @@ test_a_symlink_inside_git_is_allowed() {
     assert_eq "two" "$(cat workspace/docs/changed.txt)" "changed file"
 }
 
+# The find stub finds no symlinks, as if the link was created after the check.
+test_a_symlink_created_after_the_check_is_not_copied() {
+    setup_copies
+    echo "secret" >secret.txt
+    ln -s "$TEST_DIR/secret.txt" agent-home/repo/docs/link
+    stub find <<'EOF'
+#!/bin/bash
+exit 0
+EOF
+    run_copy_back
+    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq "two" "$(cat workspace/docs/changed.txt)" "changed file"
+    assert_file_missing workspace/docs/link
+}
+
+# assert_file_missing would read a FIFO that was copied and block, so the test lists the FIFOs instead.
+test_a_fifo_is_not_copied() {
+    setup_copies
+    mkfifo agent-home/repo/docs/pipe
+    run_copy_back
+    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq "two" "$(cat workspace/docs/changed.txt)" "changed file"
+    assert_eq "" "$(find workspace -type p)" "FIFOs in the workspace"
+}
+
 run_tests

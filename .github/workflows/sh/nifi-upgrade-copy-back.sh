@@ -4,6 +4,9 @@
 # at a file of the runner user, which upload-artifact would then read and publish, and the patch may not contain
 # symlinks anyway.
 #
+# rsync skips symlinks, devices, and special files, such as FIFOs and sockets. The upgrade needs none of them, and
+# skipping symlinks also covers one that appears after the check. The options follow -a, which turns all three on.
+#
 # .git is not copied, because the next steps run git as the runner user, and a .git/config or a hook that the agent
 # wrote, such as core.fsmonitor or core.hooksPath, would run code as that user.
 #
@@ -27,7 +30,7 @@ main() {
         echo "$links"
         exit 1
     fi
-    sudo rsync -a --delete --exclude=.git "$AGENT_HOME/repo/" "$WORKSPACE/"
+    sudo rsync -a --no-links --no-specials --no-devices --delete --exclude=.git "$AGENT_HOME/repo/" "$WORKSPACE/"
     sudo chown -R "$(id -u):$(id -g)" "$WORKSPACE"
 }
 

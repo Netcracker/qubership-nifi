@@ -26,6 +26,8 @@ main() {
     sudo cp "$RUNNER_HOME/.m2/settings.xml" "$AGENT_HOME/.m2/settings.xml"
     sudo cp -a "$RUNNER_HOME/.m2/repository" "$AGENT_HOME/.m2/repository"
     sudo chown -R "$AGENT_USER:$AGENT_USER" "$AGENT_HOME/repo" "$AGENT_HOME/.m2"
+    sudo chmod -R o-w /usr/local
+    sudo chmod -R o-w /opt
 }
 
 main "$@"

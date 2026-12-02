@@ -175,6 +175,10 @@ main() {
         write_output "" "" ""
         return 0
     fi
+    if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        echo "::error::The digest of apache/nifi:$version must match ^sha256:[0-9a-f]{64}$, found '$digest'." >&2
+        return 1
+    fi
     echo "Found Apache NiFi $version, pushed $(echo "$result" | jq -r '.pushed'), digest $digest."
 
     branch="feat/upgrade-nifi-to-$version"

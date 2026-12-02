@@ -5,9 +5,14 @@
 # shellcheck source=test-lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 
+# Prints a valid digest for a tag: the digits of its name, padded with zeros to 64 characters.
+digest_of() {
+    printf 'sha256:%064d' "${1//[^0-9]/}"
+}
+
 # Prints a Docker Hub tag object pushed the given number of days ago.
 tag() {
-    local name="$1" days="$2" digest="${3-sha256:$1}"
+    local name="$1" days="$2" digest="${3-$(digest_of "$1")}"
     jq -n -c --arg name "$name" --arg digest "$digest" \
         --arg pushed "$(date -u -d "-$days days" +%Y-%m-%dT%H:%M:%S.000000Z)" \
         '{name: $name, digest: (if $digest == "" then null else $digest end), tag_last_pushed: $pushed}'
@@ -67,7 +72,7 @@ assert_found() {
     local version="$1"
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq "$version" "$(output_value github-output version)" "version"
-    assert_eq "sha256:$version" "$(output_value github-output digest)" "digest"
+    assert_eq "$(digest_of "$version")" "$(output_value github-output digest)" "digest"
     assert_eq "feat/upgrade-nifi-to-$version" "$(output_value github-output branch)" "branch"
 }
 
@@ -183,6 +188,32 @@ test_a_target_version_without_a_digest_fails() {
     TARGET_VERSION=2.8.0 run_check
     assert_eq 1 "$STATUS" "exit status"
     assert_contains "$OUTPUT" "The apache/nifi:2.8.0 tag on Docker Hub has no digest" "output"
+}
+
+test_a_target_version_with_a_malformed_digest_fails() {
+    local hex63 digest
+    hex63=$(printf '%063d' 0)
+    # In order: 63 characters, 65 characters, an uppercase one, one that is not hexadecimal, another algorithm, no
+    # algorithm, and a second line after a valid digest.
+    for digest in "sha256:$hex63" "sha256:${hex63}00" "sha256:${hex63}A" "sha256:${hex63}g" "sha512:${hex63}0" \
+        "${hex63}0" "sha256:${hex63}0"$'\n'"version=9.9.9"; do
+        single_tag 2.8.0 30 "$digest"
+        TARGET_VERSION=2.8.0 run_check
+        assert_eq 1 "$STATUS" "exit status for the digest <$digest>"
+        # Only the first line of the digest is compared, because jq on Windows ends each line with CRLF.
+        assert_contains "$OUTPUT" \
+            "The digest of apache/nifi:2.8.0 must match ^sha256:[0-9a-f]{64}$, found '${digest%%$'\n'*}" "output"
+        assert_eq "" "$(cat github-output)" "step outputs for the digest <$digest>"
+    done
+}
+
+test_the_newest_version_with_a_malformed_digest_fails() {
+    tags_page "$(tag 2.7.3 30)" "$(tag 2.7.4 30 sha256:abc)"
+    run_check
+    assert_eq 1 "$STATUS" "exit status"
+    assert_contains "$OUTPUT" \
+        "The digest of apache/nifi:2.7.4 must match ^sha256:[0-9a-f]{64}$, found 'sha256:abc'." "output"
+    assert_eq "" "$(cat github-output)" "step outputs"
 }
 
 test_a_manual_run_fails_on_an_existing_branch_and_names_its_pull_requests() {

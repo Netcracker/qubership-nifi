@@ -1,7 +1,8 @@
 #!/bin/bash
 # Stages every change the agent left in the working tree and saves it as a patch, with the report and the AI
 # agent signature of the agent, for the job that opens the pull request. Fails when the agent made no change, or
-# when the change touches a binary file, a protected path, a symlink, or a submodule.
+# when the change touches a binary file, a protected path, a file in the repository root other than Dockerfile and
+# pom.xml, a symlink, or a submodule.
 #
 # Environment:
 #   NIFI_VERSION    target Apache NiFi version, for the error messages
@@ -28,6 +29,7 @@ main() {
     fi
     git diff --cached --numstat | check_binary_files "The change"
     git diff --cached --name-only --no-renames -z | check_protected_paths "The change"
+    git diff --cached --name-only --no-renames -z | check_root_files "The change"
     git diff --cached --summary --no-renames | check_special_entries "The change"
 
     git diff --cached --stat

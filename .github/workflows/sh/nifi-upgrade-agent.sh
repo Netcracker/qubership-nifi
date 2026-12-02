@@ -14,8 +14,7 @@
 #                      in pom.xml without -SNAPSHOT for a patch upgrade of Apache NiFi, and the next minor
 #                      release for a minor one: 2.3.2-SNAPSHOT gives 2.3.2 and 2.4.0
 #   OPENCODE_CONFIG    opencode configuration file, .github/opencode.json by default
-#   OPENCODE_API_KEY   key for the model provider; the opencode provider reads it as is, and another provider
-#                      reads it when the configuration sets its apiKey option to {env:OPENCODE_API_KEY}
+#   OPENAI_API_KEY     OpenAI API key, read by the openai provider of opencode
 
 set -euo pipefail
 
@@ -26,49 +25,11 @@ REPORT_FILE="${REPORT_FILE:-upgrade-temp-data/pr-body.md}"
 export OPENCODE_CONFIG="${OPENCODE_CONFIG:-$PWD/.github/opencode.json}"
 
 SIGNATURE_FILE="${SIGNATURE_FILE:-upgrade-temp-data/agent-signature.md}"
-# opencode stores the time of each message in milliseconds. Messages from this point on belong to this run.
-RUN_START_MS=$(($(date +%s) * 1000))
+# shellcheck source=nifi-upgrade-signature.sh
+. "$(dirname "${BASH_SOURCE[0]}")/nifi-upgrade-signature.sh"
+RUN_START_MS=$(current_time_ms)
 
 mkdir -p "$(dirname "$REPORT_FILE")" "$(dirname "$SIGNATURE_FILE")"
-
-# Prints the AI agent signature in the qubership-ai-packages format, with k for thousands in the token counts.
-# The model, and its variant as the reasoning effort, are those of the last response of the main session.
-# The totals cover every model response since RUN_START_MS in the opencode database, so subagents and retries
-# are counted too. Fails when the run has no model response, because the model is then unknown.
-write_signature() {
-    local main totals
-    main=$(opencode db --format json "
-        select json_extract(m.data, '\$.modelID') as model, json_extract(m.data, '\$.variant') as effort
-        from message m join session s on s.id = m.session_id
-        where s.parent_id is null and json_extract(m.data, '\$.role') = 'assistant'
-            and m.time_created >= $RUN_START_MS
-        order by m.time_created desc limit 1") || return 1
-    totals=$(opencode db --format json "
-        select coalesce(sum(json_extract(data, '\$.tokens.input')), 0)
-                + coalesce(sum(json_extract(data, '\$.tokens.cache.write')), 0) as input,
-            coalesce(sum(json_extract(data, '\$.tokens.cache.read')), 0) as cached,
-            coalesce(sum(json_extract(data, '\$.tokens.output')), 0)
-                + coalesce(sum(json_extract(data, '\$.tokens.reasoning')), 0) as output,
-            coalesce(sum(json_extract(data, '\$.cost')), 0) as cost
-        from message
-        where json_extract(data, '\$.role') = 'assistant' and time_created >= $RUN_START_MS") || return 1
-    jq -n -r -e --argjson main "$main" --argjson totals "$totals" '
-        def tokens: if . < 1000 then tostring else (. / 100 | round) / 10 | tostring + "k" end;
-        # Rounds to two significant digits.
-        def usd:
-            if . == 0 then "0"
-            else ((log10 | floor) - 1) as $n
-                | if $n >= 0 then (. / pow(10; $n) | round) * pow(10; $n)
-                    else (. * pow(10; -$n) | round) / pow(10; -$n) end
-                | tostring
-            end;
-        ($main[0] // empty) as $m
-        | $totals[0] as $t
-        | "<sub>\ud83e\udd16 \($m.model)\(if $m.effort then " " + $m.effort else "" end)"
-            + " in=\($t.input | tokens) cached=\($t.cached | tokens) out=\($t.output | tokens)"
-            + " usd=\($t.cost | usd)</sub>"
-        '
-}
 
 # Prints the value of a property of the root pom.xml.
 evaluate_pom() {
@@ -118,14 +79,14 @@ This run is non-interactive in GitHub Actions, and nobody can answer questions. 
 - Do not ask questions. Where the skill tells you to ask the user, make no change and record the item in the report.
 - In the "Generate releases notes" step, use ${QUBERSHIP_NIFI_VERSION} as the planned qubership-nifi release version.
 - Do not run git commit or git push, and do not create branches or pull requests. Leave the changes in the working tree.
-- Docker is not available in this run. Do not run docker: the skill says what replaces each step that uses it.
+- Docker is not available in this run. Do not run docker: the workflow has already prepared the data that needs it.
 - Do not change your own instructions and tools, the CI that runs you, the build tooling, the configuration of
-    the security scanners and linters, or the repository configuration: .github/, .codex/, .opencode/, .qubership/,
-    .mvn/, agent-packages/, opencode.json, opencode.jsonc, mvnw, mvnw.cmd, renovate.json, .gitmodules, apm.yml,
-    apm.lock.yaml, .gitignore, .editorconfig, .trivyignore, .gitleaksignore, .prettierignore, a .agents/, .claude/,
-    or .cursor/ directory anywhere, a .gitattributes file anywhere, and any AGENTS.md or CLAUDE.md, including
-    variants such as AGENTS.override.md and CLAUDE.local.md. The workflow rejects a change to any of them. Where the
-    upgrade seems to need one, record it under "Tasks for the reviewer" instead.
+    the security scanners and linters, or the repository configuration: any file or directory in the repository root
+    whose name starts with ".", such as .github/ or .gitignore, agent-packages/, a .agents/, .claude/, or .cursor/
+    directory anywhere, a .gitattributes file anywhere, and any AGENTS.md or CLAUDE.md, including variants such as
+    AGENTS.override.md and CLAUDE.local.md. Of the files in the repository root, change only Dockerfile and pom.xml.
+    Do not create other files there, or any of the files and directories above. The workflow rejects such a change.
+    Where the upgrade seems to need one, record it under "Tasks for the reviewer" instead.
 
 When you finish, write the final report in GitHub-flavored Markdown to ${REPORT_FILE}.
 The report becomes the pull request description. Start it with a one-paragraph summary, then include:
@@ -141,16 +102,13 @@ EOF
 )
 
 RUN_STATUS=0
-opencode run --auto "$PROMPT" || RUN_STATUS=$?
+opencode run --auto --variant medium "$PROMPT" || RUN_STATUS=$?
 
 if [ ! -s "$REPORT_FILE" ]; then
     echo "::warning::The agent did not write the report to $REPORT_FILE."
 fi
 
 # The signature is written even when the agent fails, so that the cost of every run is known.
-if ! write_signature >"$SIGNATURE_FILE"; then
-    echo "::warning::Cannot read the token usage of the agent from opencode, so $SIGNATURE_FILE is not written."
-    rm -f "$SIGNATURE_FILE"
-fi
+save_signature "$SIGNATURE_FILE" "$RUN_START_MS"
 
 exit "$RUN_STATUS"

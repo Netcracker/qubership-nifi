@@ -62,6 +62,14 @@ test_the_runner_home_is_closed_to_other_users() {
     assert_contains "$(cat calls)" "chmod 750 $TEST_DIR/runner" "calls"
 }
 
+test_other_users_cannot_write_to_usr_local_and_opt() {
+    setup_user
+    run_setup
+    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
+    assert_contains "$(cat calls)" "chmod -R o-w /usr/local" "calls"
+    assert_contains "$(cat calls)" "chmod -R o-w /opt" "calls"
+}
+
 test_the_maven_directory_of_the_agent_is_closed_to_other_users() {
     setup_user
     run_setup

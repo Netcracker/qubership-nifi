@@ -1,9 +1,10 @@
 #!/bin/bash
 # Applies the patch that nifi-upgrade-save-patch.sh saved, and prepares the pull request description from the
 # report and the AI agent signature next to it. This job can push, so it checks the patch again rather than
-# trusting the job that saved it, and fails when the patch touches a binary file, a symlink, a submodule, or a
-# protected path. Writes draft, true when the agent wrote no report, and model, the model of .github/opencode.json,
-# to $GITHUB_OUTPUT; outside GitHub Actions, where GITHUB_OUTPUT is unset, it prints them.
+# trusting the job that saved it, and fails when the patch touches a binary file, a symlink, a submodule, a
+# protected path, or a file in the repository root other than Dockerfile and pom.xml. Writes draft, true when the
+# agent wrote no report, and model, the model of .github/opencode.json, to $GITHUB_OUTPUT; outside GitHub Actions,
+# where GITHUB_OUTPUT is unset, it prints them.
 #
 # Environment:
 #   PATCH_DIR          directory with changes.patch and, when the agent wrote them, pr-body.md and
@@ -37,9 +38,10 @@ main() {
     git apply --numstat "$patch_file" | check_binary_files "The patch"
     git apply --summary "$patch_file" | check_special_entries "The patch"
     git apply "$patch_file"
-    # The check runs on the files the patch actually changed, so no form of the patch can hide a path.
+    # The checks run on the files the patch actually changed, so no form of the patch can hide a path.
     git add --all
     git diff --cached --name-only --no-renames -z | check_protected_paths "The patch"
+    git diff --cached --name-only --no-renames -z | check_root_files "The patch"
 
     # Without the report the agent may have stopped partway, so the pull request opens as a draft.
     draft=false

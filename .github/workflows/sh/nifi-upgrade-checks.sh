@@ -7,14 +7,15 @@
 # The agent's own instructions and tools, the CI that runs it, the build tooling, the configuration of the security
 # scanners and linters, and the repository configuration rather than the product. A change to them would steer the
 # next run of the agent or what CI checks, so a person makes such a change; the upgrade fails when its change touches
-# one of these paths. .agents/, .claude/, .cursor/, and .gitattributes are matched in any directory, and AGENTS.md
-# and CLAUDE.md in any directory and with any suffix, such as AGENTS.override.md or CLAUDE.local.md. The other
-# files are matched in the repository root only.
-PROTECTED_PATHS='^(\.github|\.codex|\.opencode|\.qubership|\.mvn|agent-packages)/'
-PROTECTED_PATHS+='|(^|/)\.(agents|claude|cursor)/'
-PROTECTED_PATHS+='|^(opencode\.jsonc?|mvnw(\.cmd)?|renovate\.json|\.gitmodules|apm(\.lock)?\.ya?ml)$'
-PROTECTED_PATHS+='|^\.(gitignore|editorconfig|trivyignore|gitleaksignore|prettierignore)$'
-PROTECTED_PATHS+='|(^|/)\.gitattributes$'
+# one of these paths. Every file and directory in the repository root whose name starts with "." is protected,
+# because the upgrade does not need to change any of them. .agents/, .claude/, .cursor/, and .gitattributes are
+# matched in any directory, and AGENTS.md and CLAUDE.md in any directory and with any suffix, such as
+# AGENTS.override.md or CLAUDE.local.md. agent-packages/ is matched in the repository root only. Case is ignored,
+# because on a case-insensitive file system agents.md is the same file as AGENTS.md. check_root_files covers the
+# other files in the repository root, such as mvnw and renovate.json.
+PROTECTED_PATHS='^(\.|agent-packages/)'
+PROTECTED_PATHS+='|/\.(agents|claude|cursor)/'
+PROTECTED_PATHS+='|/\.gitattributes$'
 PROTECTED_PATHS+='|(^|/)(AGENTS|CLAUDE)(\.[^/]*)?\.md$'
 
 # Reads the output of git diff --numstat or git apply --numstat, which print "-" instead of line counts for a
@@ -36,7 +37,7 @@ check_protected_paths() {
     local subject="$1" files status=0
     # grep exits with 1 when no path matches, which is the expected result, and with 2 on an error, such as an
     # invalid PROTECTED_PATHS. An error fails the check, because the paths were then not checked at all.
-    files=$(grep -zE "$PROTECTED_PATHS" | tr '\0' '\n') || status=$?
+    files=$(grep -izE "$PROTECTED_PATHS" | tr '\0' '\n') || status=$?
     if [ "$status" -gt 1 ]; then
         echo "::error::Cannot check the changed paths against PROTECTED_PATHS: grep exited with status $status."
         return 1
@@ -44,6 +45,23 @@ check_protected_paths() {
     if [ -n "$files" ]; then
         echo "::error::$subject changes protected files, which only a person may change:"
         echo "$files"
+        return 1
+    fi
+}
+
+# Reads NUL-terminated paths, as check_protected_paths does. Of the files in the repository root, the upgrade changes
+# only Dockerfile and pom.xml, so any other file there is rejected. The names are compared whole and with their case.
+check_root_files() {
+    local subject="$1" path files=()
+    while IFS= read -r -d '' path; do
+        case "$path" in
+            */* | Dockerfile | pom.xml) ;;
+            *) files+=("$path") ;;
+        esac
+    done
+    if [ "${#files[@]}" -gt 0 ]; then
+        echo "::error::$subject changes files in the repository root other than Dockerfile and pom.xml:"
+        printf '%s\n' "${files[@]}"
         return 1
     fi
 }
