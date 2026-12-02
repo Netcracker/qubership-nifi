@@ -225,12 +225,11 @@ jobs:
           PATCH_DIR: ${{ runner.temp }}/nifi-upgrade
         run: bash .github/workflows/sh/nifi-upgrade-apply-patch.sh
 
-      # token, author, and committer keep the defaults of the action:
-      # - token is GITHUB_TOKEN. Events from it start no workflow runs on their own, so the CI workflows of the
-      #   pull request wait for a maintainer to approve them in the pull request before they run.
-      # - author is the user who triggered the workflow run, github.actor; for a scheduled run, that is the user
-      #   who last changed the schedule.
-      # - committer is the GitHub Actions bot, github-actions[bot].
+      # token keeps the default of the action, GITHUB_TOKEN. Events from it start no workflow runs on their own, so
+      # the CI workflows of the pull request wait for a maintainer to approve them in the pull request before they run.
+      # sign-commits makes GitHub sign the commit as github-actions[bot]. With signing, the action ignores author and
+      # committer, so the bot is the author even where they are not set. They name the bot all the same, so that the
+      # inputs say what the commit shows.
       - name: Create pull request
         id: create
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
@@ -243,6 +242,9 @@ jobs:
           title: "feat: upgrade nifi to ${{ env.NIFI_VERSION }}"
           body-path: ${{ runner.temp }}/nifi-upgrade/pr-body.md
           draft: ${{ steps.prepare.outputs.draft }}
+          author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          sign-commits: true
 
   # The issue text from Jira is untrusted, so the agent here has no tools, and its result only goes to a comment on
   # the pull request and to an artifact. Of the run steps, only the last one gets the token that can write the comment.
