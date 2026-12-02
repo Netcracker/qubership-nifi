@@ -8,7 +8,7 @@ on:
         required: false
         type: string
   schedule:
-    - cron: "0 22 * * 6" # every Saturday at 22:00 UTC
+    - cron: "0 4 * * 6" # every Saturday at 04:00 UTC
 
 permissions: {}
 
