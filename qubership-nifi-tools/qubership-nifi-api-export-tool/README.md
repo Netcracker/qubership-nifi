@@ -15,24 +15,35 @@ and NiFi 2.x are supported.
 
 ## Usage
 
-Run the tool from the repository root via the exec-maven-plugin:
+Build the exporter and install its Maven dependencies from the repository root.
+
+```shell
+mvn install -pl :qubership-nifi-api-export-tool -am -Dgpg.skip=true
+```
+
+Pass the expected NiFi release and the Docker image manifest digest when you run the tool.
 
 ```shell
 mvn exec:java \
   -pl qubership-nifi-tools/qubership-nifi-api-export-tool \
-  -Dexec.args="--version 2.7.2 --output-dir ./nifi-api-output"
+  -Dexec.args="--version 2.12.0 --image-digest sha256:6f7f2840dbf178c6dd3fa13435b9b358f3be3c6fb7417de467a35a267f4d28ad"
 ```
+
+To find the manifest digest for a release, run `docker buildx imagetools inspect apache/nifi:<version>` and copy the
+top-level digest. Record that digest alongside the version to reuse the same image on later runs.
 
 ## Parameters
 
-| Parameter      | Default             | Description                                                     |
-|----------------|---------------------|-----------------------------------------------------------------|
-| `--version`    | `2.7.2`             | NiFi Docker image version tag (used as `apache/nifi:<version>`) |
-| `--output-dir` | `./nifi-api-output` | Directory where JSON output files are written                   |
-| `--timeout`    | `180`               | Timeout in seconds for NiFi startup and for its first token     |
-| `--port`       | `18443`             | Host port bound to NiFi's internal HTTPS port 8443              |
+| Parameter        | Required | Default             | Description                                                                                     |
+| ---------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------- |
+| `--version`      | Yes      | None                | NiFi release the running instance must report.                                                  |
+| `--image-digest` | Yes      | None                | Apache NiFi image manifest digest, with `sha256:` followed by 64 lowercase hexadecimal digits. |
+| `--output-dir`   | No       | `./nifi-api-output` | Directory where JSON output files are written                                                   |
+| `--timeout`      | No       | `180`               | Timeout in seconds for NiFi startup and for its first token                                     |
+| `--port`         | No       | `18443`             | Host port bound to NiFi's internal HTTPS port 8443                                               |
 
-Parameters are optional; omit any to use the default value.
+The tool starts the image by digest and checks the reported version before writing files. If the versions differ, the
+error shows both values. Use the digest for the release you specified with `--version`.
 
 ## Output structure
 
