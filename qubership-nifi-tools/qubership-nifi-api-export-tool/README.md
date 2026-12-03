@@ -34,13 +34,13 @@ top-level digest. Record that digest alongside the version to reuse the same ima
 
 ## Parameters
 
-| Parameter        | Required | Default             | Description                                                                                     |
-| ---------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------- |
-| `--version`      | Yes      | None                | NiFi release the running instance must report.                                                  |
-| `--image-digest` | Yes      | None                | Apache NiFi image manifest digest, with `sha256:` followed by 64 lowercase hexadecimal digits. |
-| `--output-dir`   | No       | `./nifi-api-output` | Directory where JSON output files are written                                                   |
-| `--timeout`      | No       | `180`               | Timeout in seconds for NiFi startup and for its first token                                     |
-| `--port`         | No       | `18443`             | Host port bound to NiFi's internal HTTPS port 8443                                               |
+| Parameter        | Required | Default             | Description                                                                                    |
+|------------------|----------|---------------------|------------------------------------------------------------------------------------------------|
+| `--version`      | Yes      |                     | NiFi release the running instance must report.                                                 |
+| `--image-digest` | Yes      |                     | Apache NiFi image manifest digest, with `sha256:` followed by 64 lowercase hexadecimal digits. |
+| `--output-dir`   | No       | `./nifi-api-output` | Directory where JSON output files are written                                                  |
+| `--timeout`      | No       | `180`               | Timeout in seconds for NiFi startup and for its first token                                    |
+| `--port`         | No       | `18443`             | Host port bound to NiFi's internal HTTPS port 8443                                             |
 
 The tool starts the image by digest and checks the reported version before writing files. If the versions differ, the
 error shows both values. Use the digest for the release you specified with `--version`.
