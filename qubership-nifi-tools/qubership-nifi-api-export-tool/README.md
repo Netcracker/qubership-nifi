@@ -38,13 +38,13 @@ entry's `Name`. Pass the chosen digest as `--image-digest` and record it alongsi
 
 ## Parameters
 
-| Parameter        | Required | Default             | Description                                                                                    |
-|------------------|----------|---------------------|------------------------------------------------------------------------------------------------|
-| `--version`      | Yes      |                     | NiFi release the running instance must report.                                                 |
-| `--image-digest` | Yes      |                     | SHA-256 digest of an Apache NiFi image index or platform manifest.                              |
-| `--output-dir`   | No       | `./nifi-api-output` | Directory where JSON output files are written                                                  |
-| `--timeout`      | No       | `180`               | Timeout in seconds for NiFi startup and for its first token                                    |
-| `--port`         | No       | `18443`             | Host port bound to NiFi's internal HTTPS port 8443                                             |
+| Parameter        | Required | Default             | Description                                                        |
+|------------------|----------|---------------------|--------------------------------------------------------------------|
+| `--version`      | Yes      |                     | NiFi release the running instance must report.                     |
+| `--image-digest` | Yes      |                     | SHA-256 digest of an Apache NiFi image index or platform manifest. |
+| `--output-dir`   | No       | `./nifi-api-output` | Directory where JSON output files are written                      |
+| `--timeout`      | No       | `180`               | Timeout in seconds for NiFi startup and for its first token        |
+| `--port`         | No       | `18443`             | Host port bound to NiFi's internal HTTPS port 8443                 |
 
 The tool starts the image by digest and checks the reported version before writing files. If the versions differ, the
 error shows both values. Use the digest for the release you specified with `--version`.
