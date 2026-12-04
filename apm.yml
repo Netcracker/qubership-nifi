@@ -6,10 +6,10 @@ targets:
   - codex
 dependencies:
   apm:
-    - Netcracker/qubership-ai-packages/agent-packages/qubership-repo-essentials#5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829 # main
-    - Netcracker/qubership-ai-packages/agent-packages/javadoc-authoring#5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829 # main
-    - Netcracker/qubership-ai-packages/agent-packages/final-review#5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829 # main
-    - Netcracker/qubership-ai-packages/agent-packages/test-authoring#5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829 # main
+    - Netcracker/qubership-ai-packages/agent-packages/qubership-repo-essentials#56e67e0b7f4761fadeb56629fbd2065e1d8b4f58 # main
+    - Netcracker/qubership-ai-packages/agent-packages/javadoc-authoring#56e67e0b7f4761fadeb56629fbd2065e1d8b4f58 # main
+    - Netcracker/qubership-ai-packages/agent-packages/final-review#56e67e0b7f4761fadeb56629fbd2065e1d8b4f58 # main
+    - Netcracker/qubership-ai-packages/agent-packages/test-authoring#56e67e0b7f4761fadeb56629fbd2065e1d8b4f58 # main
     - ./agent-packages/qubership-nifi-linters
     - path: ./agent-packages/qubership-nifi-lint-hook-claude
       targets: [claude]
