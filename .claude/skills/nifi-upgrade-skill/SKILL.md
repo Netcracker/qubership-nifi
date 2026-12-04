@@ -93,13 +93,15 @@ mvn clean install 2>&1 | grep -E "BUILD|ERROR|FAIL|Tests run" | tail -20
 
 ## 11. Export & compare nifi component properties
 
-Export both versions:
+For each release, use `docker buildx imagetools inspect apache/nifi:<VERSION>` to find the top-level manifest digest.
+Export each release with its version and `sha256:` digest:
 
 ```bash
 mvn exec:java -q -f <PROJECT_ROOT>/pom.xml \
   -pl qubership-nifi-tools/qubership-nifi-api-export-tool \
   -DROOT_LOG_LEVEL=ERROR \
-  -Dexec.args="--version <VERSION> --output-dir ./upgrade-temp-data/nifi-property-exports/<VERSION>"
+  -Dexec.args="--version <VERSION> --image-digest <IMAGE_DIGEST> \
+               --output-dir ./upgrade-temp-data/nifi-property-exports/<VERSION>"
 ```
 
 Compare:
