@@ -56,7 +56,7 @@ if [[ -z "$KEYWORDS" ]] || grep -qv '^[A-Za-z0-9]*$' <<< "$KEYWORDS"; then
 fi
 
 if [[ ! -d "$EXPORT_DIR" ]]; then
-    fail "Error: component export directory '${EXPORT_DIR}' not found. Run the component export step first."
+    fail "Error: component export directory '${EXPORT_DIR}' not found. nifi-upgrade-prepare.sh creates it."
 fi
 mkdir -p "$OUT_DIR"
 
@@ -105,7 +105,7 @@ search_all() {
             fail "Error: Jira rejected the search:${NL}$(jq -r '.errorMessages[]' "$page")"
         fi
         # The response body can hold issue summaries and descriptions, which are untrusted text: the errors below
-        # don't quote it, so that it never reaches the report or the agent that reads the error.
+        # don't quote it, so that it never reaches the report or the job log.
         if [[ "$curl_status" -ne 0 ]]; then
             fail "Error: the Jira request failed with curl exit code ${curl_status}."
         fi
@@ -176,10 +176,10 @@ jq -s "$DUPLICATE_LINK_DEFS"'
     | ($replaced | map(.key)) as $dropped
     | ($all | map(select(.key as $k | $dropped | index($k) | not))
         | sort_by(.key | ltrimstr("NIFI-") | tonumber)) as $issues
-    | {total: ($issues | length), date: $date, jql: $jql, keywords: ($keywords | split("\n")),
-       duplicates: $replaced, issues: $issues}
-' --arg date "$(date -u +%Y-%m-%d)" --arg jql "$JQL" --arg keywords "$KEYWORDS" --argjson not_a_bug "[${NOT_A_BUG}]" \
-    "$ISSUES_FILE" > "$OUT_FILE"
+    | {current: $current, target: $target, total: ($issues | length), date: $date, jql: $jql,
+       keywords: ($keywords | split("\n")), duplicates: $replaced, issues: $issues}
+' --arg current "$CURRENT" --arg target "$TARGET" --arg date "$(date -u +%Y-%m-%d)" --arg jql "$JQL" \
+    --arg keywords "$KEYWORDS" --argjson not_a_bug "[${NOT_A_BUG}]" "$ISSUES_FILE" > "$OUT_FILE"
 
 jq -r '"Duplicates replaced by their originals: \(.duplicates | length)",
     (.duplicates[] | "  \(.key) -> \(.original)"), "Issues to analyze: \(.total)"' "$OUT_FILE"
