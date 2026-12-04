@@ -53,7 +53,7 @@
         <netty.version>4.1.141.Final</netty.version>
         <jackson.version>2.23.0</jackson.version>
         <!--test libraries versions-->
-        <junit.jupiter.version>5.14.4</junit.jupiter.version>
+        <junit.jupiter.version>5.14.5</junit.jupiter.version>
         <testcontainers.version>1.21.4</testcontainers.version>
         <!--plugin versions-->
         <surefire-plugin.version>3.6.1</surefire-plugin.version>
