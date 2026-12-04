@@ -122,7 +122,7 @@ in the project's merge request settings.
 ## Automated test
 
 The `flow-diff-pipeline-test` GitHub workflow runs this pipeline against a real GitLab. It builds the image, starts
-GitLab and a runner with `.github/docker/flow-diff-gitlab/docker-compose.yaml`, seeds a project with this
+GitLab and a runner with `.github/docker-misc/flow-diff-gitlab/docker-compose.yaml`, seeds a project with this
 `.gitlab-ci.yml` and a NiFi flow, and drives four merge requests through it:
 
 | Merge request | Asserts |
@@ -165,7 +165,7 @@ You need Docker, a JDK, and Maven.
 2. Start GitLab and wait for it. The first boot runs the database migrations and takes several minutes:
 
    ```shell
-   docker compose -f .github/docker/flow-diff-gitlab/docker-compose.yaml up -d --wait --wait-timeout 600
+   docker compose -f .github/docker-misc/flow-diff-gitlab/docker-compose.yaml up -d --wait --wait-timeout 600
    ```
 
 3. Export the settings the library reads, then source it:
@@ -194,7 +194,7 @@ You need Docker, a JDK, and Maven.
 5. Tear down:
 
    ```shell
-   docker compose -f .github/docker/flow-diff-gitlab/docker-compose.yaml down -v
+   docker compose -f .github/docker-misc/flow-diff-gitlab/docker-compose.yaml down -v
    ```
 
 The runner pulls with the `if-not-present` policy, so rebuild `flow-diff-cli:it` before a rerun or the old image is
