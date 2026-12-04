@@ -49,7 +49,7 @@ runs:
         env-name: 'NiFi_AT_TLS.json.postman_environment'
         results-dir: '${{ inputs.run-mode }}'
         short-name: 'policies'
-        tls-certs-dir: "./temp-vol/tls-cert"
+        tls-certs-dir: "./temp-vol/tls-cert/newman"
         tls-ca-certs: "nifi/nifi-cert.pem"
         tls-client-certs-config: "newman-tls-config.json"
         docker-compose-file: ".github/docker/${{ steps.prepare-env.outputs.RUN_MODE }}/docker-compose.yaml"
@@ -61,7 +61,7 @@ runs:
         env-name: 'NiFi_AT_TLS.json.postman_environment'
         results-dir: '${{ inputs.run-mode }}'
         short-name: 'e2e'
-        tls-certs-dir: "./temp-vol/tls-cert"
+        tls-certs-dir: "./temp-vol/tls-cert/newman"
         tls-ca-certs: "nifi/nifi-cert.pem"
         tls-client-certs-config: "newman-tls-config.json"
         global-vars-file-name: "Global_Vars.postman_globals.json"
@@ -74,7 +74,7 @@ runs:
         env-name: 'NiFi_AT_TLS.json.postman_environment'
         results-dir: '${{ inputs.run-mode }}'
         short-name: 'ojdbc-create'
-        tls-certs-dir: "./temp-vol/tls-cert"
+        tls-certs-dir: "./temp-vol/tls-cert/newman"
         tls-ca-certs: "nifi/nifi-cert.pem"
         tls-client-certs-config: "newman-tls-config.json"
         docker-compose-file: ".github/docker/${{ steps.prepare-env.outputs.RUN_MODE }}/docker-compose.yaml"
@@ -86,7 +86,7 @@ runs:
         env-name: 'NiFi_AT_TLS.json.postman_environment'
         results-dir: '${{ inputs.run-mode }}'
         short-name: 'ojdbc-before-upgrade'
-        tls-certs-dir: "./temp-vol/tls-cert"
+        tls-certs-dir: "./temp-vol/tls-cert/newman"
         tls-ca-certs: "nifi/nifi-cert.pem"
         tls-client-certs-config: "newman-tls-config.json"
         docker-compose-file: ".github/docker/${{ steps.prepare-env.outputs.RUN_MODE }}/docker-compose.yaml"
@@ -132,7 +132,7 @@ runs:
         env-name: 'NiFi_AT_TLS.json.postman_environment'
         results-dir: '${{ inputs.run-mode }}'
         short-name: 'ojdbc-after-upgrade'
-        tls-certs-dir: "./temp-vol/tls-cert"
+        tls-certs-dir: "./temp-vol/tls-cert/newman"
         tls-ca-certs: "nifi/nifi-cert.pem"
         tls-client-certs-config: "newman-tls-config.json"
         docker-compose-file: ".github/docker/${{ steps.prepare-env.outputs.RUN_MODE }}/docker-compose.yaml"
@@ -144,7 +144,7 @@ runs:
         env-name: 'NiFi_AT_TLS.json.postman_environment'
         results-dir: '${{ inputs.run-mode }}'
         short-name: 'upgrade'
-        tls-certs-dir: "./temp-vol/tls-cert"
+        tls-certs-dir: "./temp-vol/tls-cert/newman"
         tls-ca-certs: "nifi/nifi-cert.pem"
         tls-client-certs-config: "newman-tls-config.json"
         global-vars-file-name: "Global_Vars.postman_globals.json"
@@ -177,7 +177,7 @@ runs:
         env-name: 'NiFi_AT_TLS.json.postman_environment'
         results-dir: '${{ inputs.run-mode }}'
         short-name: 'upgrade'
-        tls-certs-dir: "./temp-vol/tls-cert"
+        tls-certs-dir: "./temp-vol/tls-cert/newman"
         tls-ca-certs: "nifi/nifi-cert.pem"
         tls-client-certs-config: "newman-tls-config.json"
         global-vars-file-name: "Global_Vars.postman_globals.json"

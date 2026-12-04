@@ -419,7 +419,7 @@ final class UpdateScriptsTestHarness {
     // Scripts container
     // -------------------------------------------------------------------------
 
-    private void runScriptsContainer(final String... flags) {
+    private void runScriptsContainer(final String... flags) throws IOException {
         Path certPath = Paths.get(nifiCertPath).toAbsolutePath();
         Path certDir = certPath.getParent();
         String certFileName = certPath.getFileName().toString();
@@ -444,13 +444,20 @@ final class UpdateScriptsTestHarness {
             container.withNetworkMode(networkMode)
                 .withFileSystemBind(tempFlowsDir.toAbsolutePath().toString(),
                     SCRIPTS_CONTAINER_FLOWS_DIR, BindMode.READ_WRITE)
-                .withFileSystemBind(certDir.toAbsolutePath().toString(),
-                    SCRIPTS_CONTAINER_CERT_DIR, BindMode.READ_ONLY)
+                .withFileSystemBind(certPath.toString(),
+                    SCRIPTS_CONTAINER_CERT_DIR + "/" + certFileName, BindMode.READ_ONLY)
+                .withFileSystemBind(Paths.get(nifiCaCertPath).toAbsolutePath().toString(),
+                    SCRIPTS_CONTAINER_CERT_DIR + "/" + nifiCaCertFileName, BindMode.READ_ONLY)
                 .withEnv("NIFI_TARGET_URL", nifiTargetUrl)
                 .withEnv("NIFI_CERT", nifiCert)
                 .withStartupCheckStrategy(
                     new OneShotStartupCheckStrategy()
                         .withTimeout(Duration.ofMinutes(SCRIPTS_TIMEOUT_MINUTES)));
+            if (certDir.getFileSystem().supportedFileAttributeViews().contains("unix")) {
+                String certificateGroup = Files.getAttribute(certDir, "unix:gid").toString();
+                container.withCreateContainerCmdModifier(cmd ->
+                    cmd.getHostConfig().withGroupAdd(List.of(certificateGroup)));
+            }
 
             //Pass the flows dir as the first argument and forward any flags to the entrypoint, which
             //hands them to the flow-export update script. With no flags the entrypoint runs the whole
