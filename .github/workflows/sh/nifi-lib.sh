@@ -471,9 +471,9 @@ setup_env_before_tests() {
     install -d -m 0700 ./temp-vol
     install -d -m 0755 ./temp-vol/tls-cert/ca
     # The toolkit runs as UID 1000. The runner and TLS consumers read its exports through the runner's group.
-    local tlsGroup
-    tlsGroup=$(id -g)
-    install_test_volume_files -d -o 1000 -g "$tlsGroup" -m 2750 ./temp-vol/tls-cert \
+    local runnerGroup
+    runnerGroup=$(id -g)
+    install_test_volume_files -d -o 1000 -g "$runnerGroup" -m 2750 ./temp-vol/tls-cert \
         ./temp-vol/tls-cert/{nifi,nifi-registry,pwd,newman,newman/nifi}
 
     if [[ "$runMode" == "oidc"* || "$runMode" == "cluster"* ]]; then
@@ -482,7 +482,7 @@ setup_env_before_tests() {
         generate_add_nifi_certs
     fi
     if [[ "$runMode" == "cluster"* ]]; then
-        install_test_volume_files -d -o 1000 -g "$tlsGroup" -m 2750 ./temp-vol/tls-cert/qubership-nifi-{0,1,2}
+        install_test_volume_files -d -o 1000 -g "$runnerGroup" -m 2750 ./temp-vol/tls-cert/qubership-nifi-{0,1,2}
         install_test_volume_files -d -o 10001 -g 0 -m 0750 ./temp-vol/nifi-{0,1,2}/per-conf
         if [[ "$runMode" == "cluster-statefulset"* ]]; then
             local zkConfigDir=".github/configuration/zookeeper"
@@ -495,8 +495,9 @@ setup_env_before_tests() {
             generate_zookeeper_certs
         fi
     else
+        install_test_volume_files -d -o "$(id -u)" -g "$runnerGroup" -m 0755 \
+            ./temp-vol/nifi ./temp-vol/nifi/extensions
         install_test_volume_files -d -o 10001 -g 0 -m 0750 ./temp-vol/nifi/per-conf
-        install -d -m 0755 ./temp-vol/nifi/extensions
         if [ "$copyTestNARs" == "true" ]; then
             if find qubership-test-bundle/qubership-nifi-test-nar/target -maxdepth 1 \
             -type f -name 'qubership-nifi-test-nar-*.nar' -print -quit | grep -q .; then
