@@ -12,6 +12,7 @@ and NiFi 2.x are supported.
 - JDK 21+
 - Maven 3.x
 - Docker (accessible to the current user)
+- [Docker Buildx](https://github.com/docker/buildx#installing) for looking up image digests
 
 ## Usage
 
@@ -29,15 +30,18 @@ mvn exec:java \
   -Dexec.args="--version 2.12.0 --image-digest sha256:6f7f2840dbf178c6dd3fa13435b9b358f3be3c6fb7417de467a35a267f4d28ad"
 ```
 
-To find the manifest digest for a release, run `docker buildx imagetools inspect apache/nifi:<version>` and copy the
-top-level digest. Record that digest alongside the version to reuse the same image on later runs.
+To look up a release digest, run `docker buildx imagetools inspect apache/nifi:<version>`. Copy the top-level `Digest`
+to pin the release image or its multi-platform index.
+
+To pin a specific platform image, find the matching `Platform` under `Manifests` and copy the digest after `@` in that
+entry's `Name`. Pass the chosen digest as `--image-digest` and record it alongside the release version.
 
 ## Parameters
 
 | Parameter        | Required | Default             | Description                                                                                    |
 |------------------|----------|---------------------|------------------------------------------------------------------------------------------------|
 | `--version`      | Yes      |                     | NiFi release the running instance must report.                                                 |
-| `--image-digest` | Yes      |                     | Apache NiFi image manifest digest, with `sha256:` followed by 64 lowercase hexadecimal digits. |
+| `--image-digest` | Yes      |                     | SHA-256 digest of an Apache NiFi image index or platform manifest.                              |
 | `--output-dir`   | No       | `./nifi-api-output` | Directory where JSON output files are written                                                  |
 | `--timeout`      | No       | `180`               | Timeout in seconds for NiFi startup and for its first token                                    |
 | `--port`         | No       | `18443`             | Host port bound to NiFi's internal HTTPS port 8443                                             |
