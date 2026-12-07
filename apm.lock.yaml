@@ -1,5 +1,5 @@
 lockfile_version: '1'
-generated_at: '2026-11-27T20:50:35.658887+00:00'
+generated_at: '2026-12-07T22:40:34.619879+00:00'
 apm_version: 0.35.0
 dependencies:
 - repo_url: _local/nifi-development-kit
@@ -185,8 +185,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: final-review
   host: github.com
-  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
-  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_commit: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
+  resolved_ref: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
   version: 1.3.0
   virtual_path: agent-packages/final-review
   is_virtual: true
@@ -212,8 +212,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: javadoc-authoring
   host: github.com
-  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
-  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_commit: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
+  resolved_ref: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
   version: 1.5.0
   virtual_path: agent-packages/javadoc-authoring
   is_virtual: true
@@ -235,8 +235,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: qubership-repo-essentials
   host: github.com
-  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
-  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_commit: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
+  resolved_ref: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
   version: 1.4.0
   virtual_path: agent-packages/qubership-repo-essentials
   is_virtual: true
@@ -252,9 +252,9 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: test-authoring
   host: github.com
-  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
-  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
-  version: 1.3.0
+  resolved_commit: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
+  resolved_ref: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
+  version: 1.4.0
   virtual_path: agent-packages/test-authoring
   is_virtual: true
   package_type: apm_package
@@ -302,10 +302,10 @@ dependencies:
   - .claude/skills/test-authoring/references/rust/libtest.md
   - .cursor/rules/test-authoring.mdc
   deployed_file_hashes:
-    .agents/skills/test-authoring/SKILL.md: sha256:c1a83e3a8aecf3c58b62da276236a578389fbad877693374aa7466f875d6a726
+    .agents/skills/test-authoring/SKILL.md: sha256:b91fd50d60c5651e4a9729f2bb0082dcbdafa8abe4b36cbd478ff223f77388b3
     .agents/skills/test-authoring/references/go/testify.md: sha256:6169ed2c687b2bc67a3e99856b85e6614d6f3592fa99eac97f89c1c7bfe3132a
     .agents/skills/test-authoring/references/go/testing.md: sha256:b7e332e31b7f510ac9708e5f9a3eb7d926aa2020f113f15412675732a1ed2151
-    .agents/skills/test-authoring/references/java/archunit.md: sha256:8b22a316dc3fee26ed7705b27a795799dbf166f5e19095e2711f006985df411b
+    .agents/skills/test-authoring/references/java/archunit.md: sha256:aa7e201328c9446551cf2b39f7c5c60596f1ce4aad936c11a49107b3de96b040
     .agents/skills/test-authoring/references/java/assertj.md: sha256:60bf464539ba15ae47c75a94514c7f5bc5915fb797cc68cfacb75967ab7e6da3
     .agents/skills/test-authoring/references/java/hamcrest.md: sha256:fbb9104ae1b019e3b97233b8850a5fed4b9078e994e21dc34d22a72c61d05a90
     .agents/skills/test-authoring/references/java/jetcheck.md: sha256:0f56bbbc0ef51bc1380ffc5ef165d0debba328fc32f5135cbb01662bf0a4d5b2
@@ -322,10 +322,10 @@ dependencies:
     .agents/skills/test-authoring/references/python/pytest.md: sha256:a8e9553359e9b42faabb8e46119aa36f0692006c67d19a077e0fce290c05458a
     .agents/skills/test-authoring/references/rust/libtest.md: sha256:77c7634e36a6d24b975180a1003cfd1d39277420ad3a24b4cb24fc36b46119e9
     .claude/rules/test-authoring.md: sha256:538d9f18993dd3fec2dd39216cf87ae2bed5af4d2197987422ebb133c5c513ab
-    .claude/skills/test-authoring/SKILL.md: sha256:c1a83e3a8aecf3c58b62da276236a578389fbad877693374aa7466f875d6a726
+    .claude/skills/test-authoring/SKILL.md: sha256:b91fd50d60c5651e4a9729f2bb0082dcbdafa8abe4b36cbd478ff223f77388b3
     .claude/skills/test-authoring/references/go/testify.md: sha256:6169ed2c687b2bc67a3e99856b85e6614d6f3592fa99eac97f89c1c7bfe3132a
     .claude/skills/test-authoring/references/go/testing.md: sha256:b7e332e31b7f510ac9708e5f9a3eb7d926aa2020f113f15412675732a1ed2151
-    .claude/skills/test-authoring/references/java/archunit.md: sha256:8b22a316dc3fee26ed7705b27a795799dbf166f5e19095e2711f006985df411b
+    .claude/skills/test-authoring/references/java/archunit.md: sha256:aa7e201328c9446551cf2b39f7c5c60596f1ce4aad936c11a49107b3de96b040
     .claude/skills/test-authoring/references/java/assertj.md: sha256:60bf464539ba15ae47c75a94514c7f5bc5915fb797cc68cfacb75967ab7e6da3
     .claude/skills/test-authoring/references/java/hamcrest.md: sha256:fbb9104ae1b019e3b97233b8850a5fed4b9078e994e21dc34d22a72c61d05a90
     .claude/skills/test-authoring/references/java/jetcheck.md: sha256:0f56bbbc0ef51bc1380ffc5ef165d0debba328fc32f5135cbb01662bf0a4d5b2
@@ -342,13 +342,13 @@ dependencies:
     .claude/skills/test-authoring/references/python/pytest.md: sha256:a8e9553359e9b42faabb8e46119aa36f0692006c67d19a077e0fce290c05458a
     .claude/skills/test-authoring/references/rust/libtest.md: sha256:77c7634e36a6d24b975180a1003cfd1d39277420ad3a24b4cb24fc36b46119e9
     .cursor/rules/test-authoring.mdc: sha256:ac94a1d80bcaa9806861d72003e1720cf745de4c6f51b2f8b18cbf513b8e1220
-  content_hash: sha256:92b11d83245efb99c9edab71f6bbddf4897b5cd76c52574d30d1666d58a83d8a
+  content_hash: sha256:3a127149db9dd2e8f9eeaf8390f81c884e7c1edcc42e59dea1c1060d1f791397
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: apm-authoring
   host: github.com
-  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
-  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_commit: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
+  resolved_ref: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
   version: 1.2.1
   virtual_path: agent-packages/apm-authoring
   is_virtual: true
@@ -372,8 +372,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: change-description-authoring
   host: github.com
-  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
-  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_commit: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
+  resolved_ref: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
   version: 1.9.0
   virtual_path: agent-packages/change-description-authoring
   is_virtual: true
@@ -401,8 +401,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: docs-page-authoring
   host: github.com
-  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
-  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_commit: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
+  resolved_ref: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
   version: 1.1.0
   virtual_path: agent-packages/docs-page-authoring
   is_virtual: true
@@ -426,8 +426,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: english-us-developer-style
   host: github.com
-  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
-  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_commit: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
+  resolved_ref: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
   version: 2.2.0
   virtual_path: agent-packages/english-us-developer-style
   is_virtual: true
@@ -451,8 +451,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: markdown-line-length-120
   host: github.com
-  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
-  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_commit: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
+  resolved_ref: 61967c01c389055f64f4bcfbd4796eb7106f2c4b
   version: 1.0.1
   virtual_path: agent-packages/markdown-line-length-120
   is_virtual: true
@@ -1258,7 +1258,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/test-authoring
   active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
-  content_hash: sha256:c1a83e3a8aecf3c58b62da276236a578389fbad877693374aa7466f875d6a726
+  content_hash: sha256:b91fd50d60c5651e4a9729f2bb0082dcbdafa8abe4b36cbd478ff223f77388b3
 - kind: project-relative
   target: claude
   value: .claude/skills/test-authoring/references/go/testify.md
@@ -1285,7 +1285,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/test-authoring
   active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
-  content_hash: sha256:8b22a316dc3fee26ed7705b27a795799dbf166f5e19095e2711f006985df411b
+  content_hash: sha256:aa7e201328c9446551cf2b39f7c5c60596f1ce4aad936c11a49107b3de96b040
 - kind: project-relative
   target: claude
   value: .claude/skills/test-authoring/references/java/assertj.md
@@ -1987,7 +1987,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/test-authoring
   active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
-  content_hash: sha256:c1a83e3a8aecf3c58b62da276236a578389fbad877693374aa7466f875d6a726
+  content_hash: sha256:b91fd50d60c5651e4a9729f2bb0082dcbdafa8abe4b36cbd478ff223f77388b3
 - kind: project-relative
   target: codex
   value: .agents/skills/test-authoring/references/go/testify.md
@@ -2014,7 +2014,7 @@ deployments:
   owners:
   - netcracker/qubership-ai-packages/agent-packages/test-authoring
   active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
-  content_hash: sha256:8b22a316dc3fee26ed7705b27a795799dbf166f5e19095e2711f006985df411b
+  content_hash: sha256:aa7e201328c9446551cf2b39f7c5c60596f1ce4aad936c11a49107b3de96b040
 - kind: project-relative
   target: codex
   value: .agents/skills/test-authoring/references/java/assertj.md
