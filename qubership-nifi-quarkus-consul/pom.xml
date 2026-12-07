@@ -60,7 +60,7 @@
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <pmd.version>3.28.0</pmd.version>
         <jacoco.version>0.8.14</jacoco.version>
-        <flatten-maven-plugin.version>1.10.0</flatten-maven-plugin.version>
+        <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
     </properties>
 
     <dependencyManagement>
