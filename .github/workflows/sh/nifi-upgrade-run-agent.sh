@@ -52,4 +52,7 @@ sudo -u "$AGENT_USER" -H \
             XDG_CACHE_HOME="$HOME/.cache" XDG_STATE_HOME="$HOME/.local/state"
         cd ~/repo && exec bash .github/workflows/sh/nifi-upgrade-agent.sh' || AGENT_STATUS=$?
 stop_agent_processes
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    echo "processes-stopped=true" >>"$GITHUB_OUTPUT"
+fi
 exit "$AGENT_STATUS"

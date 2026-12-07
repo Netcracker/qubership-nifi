@@ -187,11 +187,18 @@ REPORT_DEFS='
             fixes: ($i.fields.fixVersions // [] | map(.name))});
 '
 
-jq -r --slurpfile cls "$CLASSIFICATION_FILE" --argjson introduced "$INTRODUCED" --arg target "$TARGET" \
-    "$REPORT_DEFS"'
+SEARCH_DATE=""
+METADATA_FILE="${DIR}/jira-search-${TARGET}.json"
+if [[ -f "$METADATA_FILE" ]]; then
+    SEARCH_DATE=$(jq -r '.date // empty' "$METADATA_FILE" | tr -d '\r')
+fi
+
+jq -r --arg search_date "$SEARCH_DATE" --slurpfile cls "$CLASSIFICATION_FILE" --argjson introduced "$INTRODUCED" \
+    --arg target "$TARGET" "$REPORT_DEFS"'
     . as $search | rows as $rows
+    | (if $search_date == "" then $search.date // "unknown" else $search_date end) as $date
     | "# Known issues for Apache NiFi \($target)", "",
-      "- Target version: \($target)", "- Search date: \($search.date // "unknown")",
+      "- Target version: \($target)", "- Search date: \($date)",
       "- Issues found: \($rows | length)",
       (if ($search.duplicates // []) == [] then empty else
         "- Duplicates replaced by their originals: "

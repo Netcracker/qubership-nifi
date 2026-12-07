@@ -67,6 +67,7 @@ EOF
 run_agent() {
     run env JAVA_HOME=/opt/jdk NIFI_VERSION=2.13.0 NIFI_DIGEST=sha256:abc REPORT_FILE=upgrade-temp-data/pr-body.md \
         GITHUB_ACTOR=octocat GITHUB_TOKEN=ghs-token OPENAI_API_KEY=sk-key XDG_CONFIG_HOME=/home/runner/.config \
+        GITHUB_OUTPUT="$TEST_DIR/github-output" \
         bash "$SH_DIR/nifi-upgrade-run-agent.sh"
 }
 
@@ -140,6 +141,7 @@ test_the_remaining_processes_are_stopped_after_a_failed_agent() {
     run_agent
     assert_eq 3 "$STATUS" "exit status, output: $OUTPUT"
     assert_contains "$(cat calls)" "pkill -KILL -U nifi-agent" "calls"
+    assert_eq "processes-stopped=true" "$(cat github-output)" "step output"
 }
 
 test_processes_that_remain_are_stopped_again() {
@@ -157,6 +159,7 @@ test_processes_that_cannot_be_stopped_fail_the_run() {
     assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
     assert_contains "$OUTPUT" "::error::Cannot stop the remaining processes of nifi-agent." "output"
     assert_eq 10 "$(grep -c '^pkill ' calls)" "number of pkill calls"
+    assert_file_missing github-output
 }
 
 test_a_failed_search_for_remaining_processes_fails_the_run() {
@@ -166,6 +169,7 @@ test_a_failed_search_for_remaining_processes_fails_the_run() {
     assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
     assert_contains "$OUTPUT" \
         "::error::Cannot check the remaining processes of nifi-agent: pgrep exited with status 2." "output"
+    assert_file_missing github-output
 }
 
 run_tests

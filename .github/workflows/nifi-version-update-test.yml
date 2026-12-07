@@ -16,7 +16,7 @@ on:
       - '.github/workflows/sh/nifi-upgrade-*.sh'
       - '.github/workflows/sh/tests/**'
       - '.github/workflows/nifi-version-update-test.yml'
-      - '.github/opencode-known-issues.json'
+      - '.github/opencode/**'
       - '.claude/skills/nifi-known-issues-skill/**'
       - '.claude/skills/nifi-upgrade-skill/scripts/getFilesFromDocker.sh'
   pull_request: null
@@ -47,7 +47,7 @@ jobs:
               - '.github/workflows/sh/nifi-upgrade-*.sh'
               - '.github/workflows/sh/tests/**'
               - '.github/workflows/nifi-version-update-test.yml'
-              - '.github/opencode-known-issues.json'
+              - '.github/opencode/**'
               - '.claude/skills/nifi-known-issues-skill/**'
               - '.claude/skills/nifi-upgrade-skill/scripts/getFilesFromDocker.sh'
 

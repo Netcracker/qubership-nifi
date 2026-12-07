@@ -26,8 +26,7 @@ main() {
 
     links=$(sudo find "$AGENT_HOME/repo" -path '*/.git' -prune -o -type l -print)
     if [ -n "$links" ]; then
-        echo "::error::The agent created symlinks, which the upgrade does not allow:"
-        echo "$links"
+        echo "::error::The agent's working copy contains symbolic links. Copying was aborted."
         exit 1
     fi
     sudo rsync -a --no-links --no-specials --no-devices --delete --exclude=.git "$AGENT_HOME/repo/" "$WORKSPACE/"

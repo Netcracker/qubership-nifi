@@ -3,7 +3,7 @@
 # report and the AI agent signature next to it. This job can push, so it checks the patch again rather than
 # trusting the job that saved it, and fails when the patch touches a binary file, a symlink, a submodule, a
 # protected path, or a file in the repository root other than Dockerfile and pom.xml. Writes draft, true when the
-# agent wrote no report, and model, the model of .github/opencode.json, to $GITHUB_OUTPUT; outside GitHub Actions,
+# agent wrote no report, and model, the model of .github/opencode/opencode.json, to $GITHUB_OUTPUT; outside GitHub Actions,
 # where GITHUB_OUTPUT is unset, it prints them.
 #
 # Environment:
@@ -57,7 +57,7 @@ main() {
         cat "$signature_file" >>"$body_file"
     fi
     write_output "draft=$draft"
-    write_output "model=$(jq -r '.model' .github/opencode.json)"
+    write_output "model=$(jq -r '.model' .github/opencode/opencode.json)"
 }
 
 main "$@"

@@ -13,23 +13,13 @@
 #   QUBERSHIP_NIFI_VERSION  planned qubership-nifi release for the release notes; when unset, the version
 #                      in pom.xml without -SNAPSHOT for a patch upgrade of Apache NiFi, and the next minor
 #                      release for a minor one: 2.3.2-SNAPSHOT gives 2.3.2 and 2.4.0
-#   OPENCODE_CONFIG    opencode configuration file, .github/opencode.json by default
+#   OPENCODE_CONFIG    opencode configuration file, .github/opencode/opencode.json by default
 #   OPENAI_API_KEY     OpenAI API key, read by the openai provider of opencode
 
 set -euo pipefail
 
-: "${NIFI_VERSION:?NIFI_VERSION is not set}"
-: "${NIFI_DIGEST:?NIFI_DIGEST is not set}"
-REPORT_FILE="${REPORT_FILE:-upgrade-temp-data/pr-body.md}"
-# opencode looks for its configuration in the project root and .opencode/ only, so the path is set explicitly.
-export OPENCODE_CONFIG="${OPENCODE_CONFIG:-$PWD/.github/opencode.json}"
-
-SIGNATURE_FILE="${SIGNATURE_FILE:-upgrade-temp-data/agent-signature.md}"
 # shellcheck source=nifi-upgrade-signature.sh
 . "$(dirname "${BASH_SOURCE[0]}")/nifi-upgrade-signature.sh"
-RUN_START_MS=$(current_time_ms)
-
-mkdir -p "$(dirname "$REPORT_FILE")" "$(dirname "$SIGNATURE_FILE")"
 
 # Prints the value of a property of the root pom.xml.
 evaluate_pom() {
@@ -62,12 +52,26 @@ next_release() {
     fi
 }
 
-QUBERSHIP_NIFI_VERSION="${QUBERSHIP_NIFI_VERSION:-$(next_release)}"
-export QUBERSHIP_NIFI_VERSION
-echo "Planned qubership-nifi release: $QUBERSHIP_NIFI_VERSION"
+main() {
+    local RUN_START_MS PROMPT RUN_STATUS
 
-PROMPT=$(
-    cat <<EOF
+    : "${NIFI_VERSION:?NIFI_VERSION is not set}"
+    : "${NIFI_DIGEST:?NIFI_DIGEST is not set}"
+    REPORT_FILE="${REPORT_FILE:-upgrade-temp-data/pr-body.md}"
+    # opencode looks for its configuration in the project root and .opencode/ only, so the path is set explicitly.
+    export OPENCODE_CONFIG="${OPENCODE_CONFIG:-$PWD/.github/opencode/opencode.json}"
+
+    SIGNATURE_FILE="${SIGNATURE_FILE:-upgrade-temp-data/agent-signature.md}"
+    RUN_START_MS=$(current_time_ms)
+
+    mkdir -p "$(dirname "$REPORT_FILE")" "$(dirname "$SIGNATURE_FILE")"
+
+    QUBERSHIP_NIFI_VERSION="${QUBERSHIP_NIFI_VERSION:-$(next_release)}"
+    export QUBERSHIP_NIFI_VERSION
+    echo "Planned qubership-nifi release: $QUBERSHIP_NIFI_VERSION"
+
+    PROMPT=$(
+        cat <<EOF
 Upgrade Apache NiFi to version ${NIFI_VERSION} by following the nifi-upgrade-skill skill.
 Load it with the skill tool (@nifi-upgrade-skill) and run its steps in order.
 
@@ -99,16 +103,19 @@ Keep the report short: the summary is at most three sentences, and each item is 
 process: do not describe the steps you ran, quote command output, or restate the skill. Leave out a section that has
 nothing to report, except "Tasks for the reviewer", which says "None" when it is empty.
 EOF
-)
+    )
 
-RUN_STATUS=0
-opencode run --auto --variant medium "$PROMPT" || RUN_STATUS=$?
+    RUN_STATUS=0
+    opencode run --auto --variant medium "$PROMPT" || RUN_STATUS=$?
 
-if [ ! -s "$REPORT_FILE" ]; then
-    echo "::warning::The agent did not write the report to $REPORT_FILE."
-fi
+    if [ ! -s "$REPORT_FILE" ]; then
+        echo "::warning::The agent did not write the report to $REPORT_FILE."
+    fi
 
-# The signature is written even when the agent fails, so that the cost of every run is known.
-save_signature "$SIGNATURE_FILE" "$RUN_START_MS"
+    # The signature is written even when the agent fails, so that the cost of every run is known.
+    save_signature "$SIGNATURE_FILE" "$RUN_START_MS"
 
-exit "$RUN_STATUS"
+    return "$RUN_STATUS"
+}
+
+main "$@"

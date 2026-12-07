@@ -28,9 +28,10 @@ bash .claude/skills/nifi-upgrade-skill/scripts/getFilesFromDocker.sh \
     "$CURRENT" "$CURRENT_DIGEST" "$NIFI_VERSION" "$NIFI_DIGEST"
 
 "${MVN[@]}" install -DskipUnitTests=true -am -pl qubership-nifi-tools/qubership-nifi-api-export-tool
-# The export tool starts apache/nifi:<--version>, so --version takes the digest too: <version>@<digest>.
 for pinned_version in "$CURRENT@$CURRENT_DIGEST" "$NIFI_VERSION@$NIFI_DIGEST"; do
-    output_dir="./upgrade-temp-data/nifi-property-exports/${pinned_version%%@*}"
+    version="${pinned_version%%@*}"
+    digest="${pinned_version#*@}"
+    output_dir="./upgrade-temp-data/nifi-property-exports/$version"
     "${MVN[@]}" -q exec:java -pl qubership-nifi-tools/qubership-nifi-api-export-tool -DROOT_LOG_LEVEL=ERROR \
-        -Dexec.args="--version $pinned_version --output-dir $output_dir"
+        -Dexec.args="--version $version --image-digest $digest --output-dir $output_dir"
 done

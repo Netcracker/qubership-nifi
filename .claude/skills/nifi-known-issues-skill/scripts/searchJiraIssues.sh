@@ -162,7 +162,7 @@ done
 # First drop the originals that the project found no bug in: the main query already excludes such issues, the
 # originals query doesn't. Then drop a duplicate when its Duplicate links lead, directly or through other duplicates,
 # to an issue left in the list that isn't a duplicate. A duplicate without such an issue stays, so no bug is lost.
-jq -s "$DUPLICATE_LINK_DEFS"'
+jq -cs "$DUPLICATE_LINK_DEFS"'
     # The key of the first issue on the Duplicate links from this issue that is not a duplicate, or null.
     def original($by; $seen):
         if is_duplicate | not then .key
@@ -176,12 +176,15 @@ jq -s "$DUPLICATE_LINK_DEFS"'
     | ($replaced | map(.key)) as $dropped
     | ($all | map(select(.key as $k | $dropped | index($k) | not))
         | sort_by(.key | ltrimstr("NIFI-") | tonumber)) as $issues
-    | {current: $current, target: $target, total: ($issues | length), date: $date, jql: $jql,
+    | {current: $current, target: $target,
        keywords: ($keywords | split("\n")), duplicates: $replaced, issues: $issues}
-' --arg current "$CURRENT" --arg target "$TARGET" --arg date "$(date -u +%Y-%m-%d)" --arg jql "$JQL" \
+' --arg current "$CURRENT" --arg target "$TARGET" \
     --arg keywords "$KEYWORDS" --argjson not_a_bug "[${NOT_A_BUG}]" "$ISSUES_FILE" > "$OUT_FILE"
 
+jq -n --arg date "$(date -u +%Y-%m-%d)" --arg jql "$JQL" '{date: $date, jql: $jql}' \
+    >"${OUT_DIR}/jira-search-${TARGET}.json"
+
 jq -r '"Duplicates replaced by their originals: \(.duplicates | length)",
-    (.duplicates[] | "  \(.key) -> \(.original)"), "Issues to analyze: \(.total)"' "$OUT_FILE"
+    (.duplicates[] | "  \(.key) -> \(.original)"), "Issues to analyze: \(.issues | length)"' "$OUT_FILE"
 echo "Search terms: $(wc -l <<< "$TERMS")"
 echo "Saved to ${OUT_FILE}"

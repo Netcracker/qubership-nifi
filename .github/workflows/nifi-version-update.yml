@@ -1,5 +1,31 @@
-name: Apache NiFi Version Update
-run-name: "Apache NiFi version update. On ${{ github.event_name }}"
+# Upgrades Apache NiFi to a newer version with nifi-upgrade-skill and opens a pull request with the changes. The
+# known-issues job then comments on the pull request with the Jira issues that can affect the upgrade.
+#
+# Secrets:
+# - OPENAI_API_KEY, a repository secret: the OpenAI API key that opencode uses in the update and known-issues jobs.
+#   When the secret is missing or empty, opencode fails.
+# - GITHUB_TOKEN, which GitHub Actions provides: reads GitHub Packages for the Maven build, opens the pull request,
+#   and comments on it. To open the pull request, the repository needs "Allow GitHub Actions to create and approve
+#   pull requests" in Settings > Actions > General.
+# Jira is searched without credentials.
+#
+# Starting a run:
+# - The schedule starts the workflow every Saturday. It picks the newest version that is old enough: 7 days for a
+#   patch version, 14 days for a minor version.
+# - "Run workflow" on the Actions tab starts it by hand. The nifi-version input names the version, and the minimum
+#   age does not apply to it; when the input is empty, the run picks the version as the schedule does.
+#
+# Repeated runs:
+# - The pull request of a version comes from the branch feat/upgrade-nifi-to-<version>. When that branch exists, a
+#   scheduled run skips the version and a manual run fails. To upgrade to the same version again, close the pull
+#   request, delete the branch, and start the workflow by hand.
+# - A re-run keeps the event of the run, so re-running all jobs of a scheduled run skips a version whose branch
+#   already exists.
+# - "Re-run failed jobs" repeats a failed pull-request or known-issues job with the artifacts of the update job.
+#   Those artifacts are kept for 1 day; after that, start the workflow again.
+# - Runs never overlap: a new run waits for the running one, and a newer waiting run cancels an older waiting one.
+name: Apache NiFi Auto Upgrade
+run-name: "Apache NiFi Auto Upgrade (${{ github.event_name }})"
 on:
   workflow_dispatch:
     inputs:
@@ -74,7 +100,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          key: ${{ runner.os }}-maven-build-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             ${{ runner.os }}-maven-
 
@@ -94,7 +120,7 @@ jobs:
           set -euo pipefail
           OPENCODE_DIR="$RUNNER_TOOL_CACHE/opencode"
           mkdir -p "$OPENCODE_DIR"
-          cp .github/opencode-npm/package.json .github/opencode-npm/package-lock.json "$OPENCODE_DIR/"
+          cp .github/opencode/package.json .github/opencode/package-lock.json "$OPENCODE_DIR/"
           npm ci --prefix "$OPENCODE_DIR" --no-audit --no-fund
           sudo ln -sf "$OPENCODE_DIR/node_modules/.bin/opencode" /usr/local/bin/opencode
 
@@ -122,6 +148,7 @@ jobs:
         run: bash .github/workflows/sh/nifi-upgrade-check-isolation.sh
 
       - name: Run nifi-upgrade-skill
+        id: run-agent
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -131,7 +158,7 @@ jobs:
       # The agent changed only its own copy of the repository, because the setup step closed the runner home to other
       # users, so the scripts in the workspace are still those of the commit of this run.
       - name: Copy the changes of the agent back
-        if: ${{ always() }}
+        if: ${{ always() && steps.run-agent.outputs.processes-stopped == 'true' }}
         run: bash .github/workflows/sh/nifi-upgrade-copy-back.sh
 
       # Runs before any upload, and even when the agent fails, so that neither secret leaves the job in an
@@ -139,7 +166,7 @@ jobs:
       # commit of this run.
       - name: Check that the changes do not contain OPENAI_API_KEY or GITHUB_TOKEN
         id: secret-check
-        if: ${{ always() }}
+        if: ${{ always() && steps.run-agent.outputs.processes-stopped == 'true' }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -279,7 +306,7 @@ jobs:
           set -euo pipefail
           CURRENT=$(sed -n "s/.*NIFI_VERSION='\([0-9.]*\)'.*/\1/p" ./Dockerfile | head -1)
           bash .claude/skills/nifi-known-issues-skill/scripts/searchJiraIssues.sh "$CURRENT" "$NIFI_VERSION"
-          TOTAL=$(jq '.total' "upgrade-temp-data/known-issues/jira-issues-$NIFI_VERSION.json")
+          TOTAL=$(jq '.issues | length' "upgrade-temp-data/known-issues/jira-issues-$NIFI_VERSION.json")
           echo "total=$TOTAL" >> "$GITHUB_OUTPUT"
 
       # npm ci installs the exact versions and checksums of package-lock.json.
@@ -289,7 +316,7 @@ jobs:
           set -euo pipefail
           OPENCODE_DIR="$RUNNER_TOOL_CACHE/opencode"
           mkdir -p "$OPENCODE_DIR"
-          cp .github/opencode-npm/package.json .github/opencode-npm/package-lock.json "$OPENCODE_DIR/"
+          cp .github/opencode/package.json .github/opencode/package-lock.json "$OPENCODE_DIR/"
           npm ci --prefix "$OPENCODE_DIR" --no-audit --no-fund
           sudo ln -sf "$OPENCODE_DIR/node_modules/.bin/opencode" /usr/local/bin/opencode
 

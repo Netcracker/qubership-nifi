@@ -17,9 +17,9 @@ init_repo() {
     git config user.email test@example.com
     git config user.name test
     git config core.autocrlf false
-    mkdir -p docs .github
+    mkdir -p docs .github/opencode
     echo one >docs/a.txt
-    echo '{"model": "opencode/test-model"}' >.github/opencode.json
+    echo '{"model": "opencode/test-model"}' >.github/opencode/opencode.json
     echo 'upgrade-temp-data/' >.gitignore
     git add --all
     git commit -q -m init
@@ -217,10 +217,10 @@ test_save_rejects_a_root_file_moved_to_a_directory() {
 
 test_save_rejects_a_file_moved_out_of_a_protected_path() {
     init_repo
-    git mv .github/opencode.json docs/opencode.json
+    git mv .github/opencode/opencode.json docs/opencode.json
     run_save
     assert_eq 1 "$STATUS" "exit status"
-    assert_contains "$OUTPUT" ".github/opencode.json" "output"
+    assert_contains "$OUTPUT" ".github/opencode/opencode.json" "output"
 }
 
 test_save_accepts_paths_that_only_resemble_protected_ones() {

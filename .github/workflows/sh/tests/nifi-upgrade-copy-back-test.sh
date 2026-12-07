@@ -78,8 +78,8 @@ test_a_symlink_fails_and_nothing_is_copied() {
     ln -s /etc/passwd agent-home/repo/docs/passwd
     run_copy_back
     assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
-    assert_contains "$OUTPUT" "::error::The agent created symlinks, which the upgrade does not allow:" "output"
-    assert_contains "$OUTPUT" "agent-home/repo/docs/passwd" "output"
+    assert_contains "$OUTPUT" "::error::The agent's working copy contains symbolic links. Copying was aborted." "output"
+    assert_not_contains "$OUTPUT" "passwd" "output"
     assert_eq "one" "$(cat workspace/docs/changed.txt)" "changed file"
 }
 

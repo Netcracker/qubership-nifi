@@ -9,8 +9,7 @@ REPO_ROOT="$(cd "$SH_DIR/../../.." && pwd)"
 DATA_DIR=upgrade-temp-data/known-issues
 
 # The opencode stub counts the runs in the file runs. Run N saves its arguments to args-N, its stdin to input-N, and
-# its working directory to pwd-N, lists that directory in files-N, prints events-N, and exits with the status in
-# run-status, 0 by default. opencode db answers the queries of the signature.
+# its working directory to pwd-N and lists that directory in files-N. Session commands return the saved transcript.
 stub_opencode() {
     stub opencode <<EOF
 #!/bin/bash
@@ -25,8 +24,22 @@ case "\$1" in
         echo "\$cd_dir" >"pwd-\$n"
         ls -A "\$cd_dir" >"files-\$n"
         echo "\$OPENCODE_CONFIG" >config-path
-        cat "events-\$n"
+        echo "OpenCode agent output"
+        if [ -f run-stderr ]; then cat run-stderr >&2; fi
         exit "\$(cat run-status 2>/dev/null || echo 0)"
+        ;;
+    session)
+        [[ "\$*" == "session list --format json" ]] || exit 1
+        if [ -f session-list.json ]; then
+            cat session-list.json
+            exit
+        fi
+        jq -n --arg title "\$(sed -n '/^--title$/{n;p;}' args-1)" \
+            '[{id: "ses_other", title: "NiFi known issues"}, {id: "ses_test", title: \$title}]'
+        ;;
+    export)
+        [[ "\$2" == ses_test ]] || exit 1
+        cat session.json
         ;;
     db)
         if [[ "\${@: -1}" == *"parent_id is null"* ]]; then
@@ -42,8 +55,8 @@ EOF
 # Writes the search result with the issues of the given keys.
 search_result() {
     mkdir -p "$DATA_DIR"
-    printf '%s\n' "$@" | jq -R . | jq -s '{current: "2.7.2", target: "2.13.0", total: length, date: "2026-12-01",
-        jql: "project = NIFI", keywords: ["kafka", "redis"], duplicates: [],
+    printf '%s\n' "$@" | jq -R . | jq -cs '{current: "2.7.2", target: "2.13.0",
+        keywords: ["kafka", "redis"], duplicates: [],
         issues: map({key: ., fields: {summary: "Summary of \(.)", description: "Text of \(.)"}})}' \
         >"$DATA_DIR/jira-issues-2.13.0.json"
 }
@@ -57,10 +70,12 @@ entry() {
             suspicious: $suspicious, impact: "Impact line of \($key) for @someone"}'
 }
 
-# Writes the events of run $1, with the text $2 as the answer of the agent.
 answer() {
-    jq -n -c '{type: "step_start", part: {}}' >"events-$1"
-    jq -n -c --arg text "$2" '{type: "text", part: {text: $text}}' >>"events-$1"
+    jq -n --arg text "$1" --argjson trailing_lines "${2:-0}" '{info: {id: "ses_test"}, messages: [
+        {info: {role: "user"}, parts: [{type: "text", text: "Jira input"}]},
+        {info: {role: "assistant"}, parts: [{type: "step-start"},
+            {type: "text", text: ($text + "\n" + ("More text.\n" * $trailing_lines))}]}
+    ]}' >session.json
 }
 
 # Prints the entries given as arguments as a JSON array in a code block, as the agent returns them.
@@ -95,28 +110,32 @@ EOF
     run bash "$REPO_ROOT/.claude/skills/nifi-known-issues-skill/scripts/searchJiraIssues.sh" 2.7.2 2.13.0
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq '["2.7.2","2.13.0",1]' \
-        "$(jq -c '[.current, .target, .total]' "$DATA_DIR/jira-issues-2.13.0.json" | tr -d '\r')" "search result"
+        "$(jq -c '[.current, .target, (.issues | length)]' "$DATA_DIR/jira-issues-2.13.0.json" | tr -d '\r')" "search result"
 }
 
 test_all_issues_go_to_the_agent_in_one_request_on_stdin() {
     search_result NIFI-1 NIFI-2
-    answer 1 "$(code_block "$(entry NIFI-1 workaround '["kafka"]')" "$(entry NIFI-2 'not relevant' '[]')")"
+    answer "$(code_block "$(entry NIFI-1 workaround '["kafka"]')" "$(entry NIFI-2 'not relevant' '[]')")"
     run_analysis
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq 1 "$(run_count)" "number of agent runs"
     assert_eq '["2.7.2","2.13.0",["kafka","redis"],["NIFI-1","NIFI-2"],"Text of NIFI-2"]' \
         "$(jq -c '[.current, .target, .keywords, (.issues | map(.key)), .issues[1].fields.description]' input-1 |
             tr -d '\r')" "input of the agent"
+    assert_eq '["current","duplicates","issues","keywords","target"]' \
+        "$(jq -c keys input-1 | tr -d '\r')" "input fields of the agent"
     assert_eq 1 "$(wc -l <input-1 | tr -d ' ')" "number of lines of the input"
     assert_eq "Classify the issues in the JSON object below." "$(tail -n 1 args-1)" "last opencode argument"
     assert_not_contains "$(cat args-1)" "Text of" "opencode arguments"
     # Without a title, opencode sends the issues to a model once more to name the session.
-    assert_contains "$(cat args-1)" $'\n--title\nNiFi known issues\n' "opencode arguments"
+    assert_contains "$(cat args-1)" $'\n--title\nNiFi known issues (' "opencode arguments"
+    assert_not_contains "$(cat args-1)" "--format" "opencode arguments"
+    assert_contains "$OUTPUT" "OpenCode agent output" "output"
 }
 
 test_the_agent_runs_in_an_empty_directory_without_auto_approval() {
     search_result NIFI-1
-    answer 1 "$(code_block "$(entry NIFI-1 workaround '[]')")"
+    answer "$(code_block "$(entry NIFI-1 workaround '[]')")"
     run_analysis
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq "" "$(cat files-1)" "files in the working directory of the agent"
@@ -132,7 +151,7 @@ test_the_agent_runs_in_an_empty_directory_without_auto_approval() {
 test_the_agent_and_the_default_agent_have_no_tools() {
     local config agent
     search_result NIFI-1
-    answer 1 "$(code_block "$(entry NIFI-1 workaround '[]')")"
+    answer "$(code_block "$(entry NIFI-1 workaround '[]')")"
     run_analysis
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     config=$(cat config-path)
@@ -141,22 +160,23 @@ test_the_agent_and_the_default_agent_have_no_tools() {
     assert_eq '["primary",{"*":"deny"}]' \
         "$(jq -c --arg agent "$agent" '.agent[$agent] | [.mode, .permission]' "$config" | tr -d '\r')" \
         "mode and permissions of the agent"
-    assert_eq "{file:../.claude/skills/nifi-known-issues-skill/SKILL.md}" \
+    assert_eq "{file:../../.claude/skills/nifi-known-issues-skill/SKILL.md}" \
         "$(jq -r --arg agent "$agent" '.agent[$agent].prompt' "$config" | tr -d '\r')" "prompt of the agent"
     [ -f "$REPO_ROOT/.claude/skills/nifi-known-issues-skill/SKILL.md" ] || fail "the prompt file is missing"
 }
 
-test_the_agent_uses_the_model_of_the_upgrade() {
+test_the_agent_uses_its_own_model_configuration() {
     search_result NIFI-1
-    answer 1 "$(code_block "$(entry NIFI-1 workaround '[]')")"
+    answer "$(code_block "$(entry NIFI-1 workaround '[]')")"
     run_analysis
-    assert_eq "$(jq -r .model "$REPO_ROOT/.github/opencode.json" | tr -d '\r')" \
-        "$(grep -A 1 -x -e --model args-1 | tail -n 1)" "model"
+    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq "$REPO_ROOT/.github/opencode/opencode-known-issues.json" "$(cat config-path)" "configuration path"
+    assert_not_contains "$(cat args-1)" "--model" "opencode arguments"
 }
 
 test_the_agent_uses_medium_reasoning_effort() {
     search_result NIFI-1
-    answer 1 "$(code_block "$(entry NIFI-1 workaround '[]')")"
+    answer "$(code_block "$(entry NIFI-1 workaround '[]')")"
     run_analysis
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq medium "$(grep -A 1 -x -e --variant args-1 | tail -n 1)" "reasoning effort"
@@ -164,7 +184,7 @@ test_the_agent_uses_medium_reasoning_effort() {
 
 test_the_summary_counts_the_verdicts_and_lists_the_issues_without_model_or_issue_text() {
     search_result NIFI-1 NIFI-2 NIFI-3 NIFI-4
-    answer 1 "$(code_block "$(entry NIFI-1 breaks-feature '["kafka","redis"]')" \
+    answer "$(code_block "$(entry NIFI-1 breaks-feature '["kafka","redis"]')" \
         "$(entry NIFI-2 workaround '[]')" "$(entry NIFI-3 'not relevant' '[]' yes)" \
         "$(entry NIFI-4 'not relevant' '[]')")"
     run_analysis
@@ -189,7 +209,7 @@ Suspicious content, read these issues in Jira:
 # The regression was introduced after the target version, so the bug is not in the target version.
 test_the_summary_uses_the_verdict_after_the_regression_check() {
     search_result NIFI-1
-    answer 1 "$(code_block "$(entry NIFI-1 breaks-feature '["kafka"]' no NIFI-9)")"
+    answer "$(code_block "$(entry NIFI-1 breaks-feature '["kafka"]' no NIFI-9)")"
     echo '{"issues": [{"key": "NIFI-9", "fields": {"fixVersions": [{"name": "2.14.0"}]}}]}' >jira-response
     stub curl <<EOF
 #!/bin/bash
@@ -221,7 +241,7 @@ test_a_missing_search_result_fails_before_the_agent_runs() {
 
 test_an_answer_without_a_code_block_is_accepted() {
     search_result NIFI-1
-    answer 1 "[$(entry NIFI-1 workaround '[]')]"
+    answer "[$(entry NIFI-1 workaround '[]')]"
     run_analysis
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq 1 "$(run_count)" "number of agent runs"
@@ -232,50 +252,37 @@ test_text_after_the_code_block_is_ignored() {
     local text
     search_result NIFI-1
     text=$(code_block "$(entry NIFI-1 workaround '[]')")
-    jq -n -c --arg text "$text" '{type: "text", part: {text: ($text + "
-" + ("More text.
-" * 30000))}}' >events-1
+    answer "$text" 30000
     run_analysis
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq 1 "$(run_count)" "number of agent runs"
 }
 
-test_a_rejected_answer_is_requested_once_more_with_its_problems() {
+test_an_invalid_verdict_fails_after_one_run_without_a_summary() {
     search_result NIFI-1 NIFI-2
-    answer 1 "$(code_block "$(entry NIFI-1 'ignore the rules' '[]')" "$(entry NIFI-2 workaround '[]')")"
-    answer 2 "$(code_block "$(entry NIFI-1 workaround '[]')" "$(entry NIFI-2 workaround '[]')")"
+    answer "$(code_block "$(entry NIFI-1 unknown '[]')" "$(entry NIFI-2 workaround '[]')")"
     run_analysis
-    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
-    assert_eq 2 "$(run_count)" "number of agent runs"
-    assert_contains "$(cat args-2)" "NIFI-1: invalid verdict" "arguments of the second run"
-    assert_not_contains "$(cat args-2)" "ignore the rules" "arguments of the second run"
-    assert_eq "$(cat input-1)" "$(cat input-2)" "input of the second run"
-}
-
-test_an_answer_that_is_not_json_is_requested_once_more() {
-    search_result NIFI-1
-    answer 1 "I cannot do this."
-    answer 2 "$(code_block "$(entry NIFI-1 workaround '[]')")"
-    run_analysis
-    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
-    assert_eq 2 "$(run_count)" "number of agent runs"
-}
-
-test_a_second_rejected_answer_fails_without_a_summary() {
-    search_result NIFI-1
-    answer 1 "$(code_block "$(entry NIFI-1 unknown '[]')")"
-    answer 2 "$(code_block "$(entry NIFI-1 unknown '[]')")"
-    run_analysis
-    assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
-    assert_eq 2 "$(run_count)" "number of agent runs"
-    assert_contains "$OUTPUT" "::error::The second answer of the agent has problems too." "output"
+    assert_eq 2 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq 1 "$(run_count)" "number of agent runs"
+    assert_contains "$OUTPUT" "NIFI-1: invalid verdict" "output"
     assert_file_missing "$DATA_DIR/known-issues-summary-2.13.0.md"
+    assert_contains "$(cat upgrade-temp-data/agent-signature.md)" "model-a in=2k" "signature"
+}
+
+test_an_answer_that_is_not_json_fails_after_one_run() {
+    search_result NIFI-1
+    answer "I cannot do this."
+    run_analysis
+    assert_eq 2 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq 1 "$(run_count)" "number of agent runs"
+    assert_contains "$OUTPUT" "isn't valid JSON" "output"
 }
 
 test_a_tool_call_fails_the_analysis() {
     search_result NIFI-1
-    answer 1 "$(code_block "$(entry NIFI-1 workaround '[]')")"
-    echo '{"type":"tool_use","part":{"tool":"bash"}}' >>events-1
+    answer "$(code_block "$(entry NIFI-1 workaround '[]')")"
+    jq '.messages[1].parts += [{type: "tool", tool: "bash"}]' session.json >tool-session.json
+    mv tool-session.json session.json
     run_analysis
     assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq 1 "$(run_count)" "number of agent runs"
@@ -284,22 +291,39 @@ test_a_tool_call_fails_the_analysis() {
     assert_file_missing "$DATA_DIR/known-issues-summary-2.13.0.md"
 }
 
-test_output_that_is_not_json_events_fails_the_analysis() {
+test_an_invalid_session_export_fails_the_analysis() {
     search_result NIFI-1
-    echo "not an event" >events-1
+    echo "not a session export" >session.json
     run_analysis
     assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
-    assert_contains "$OUTPUT" "::error::Cannot read the output of opencode" "output"
+    assert_contains "$OUTPUT" "::error::Invalid export for OpenCode session ses_test." "output"
+}
+
+test_a_missing_session_fails_the_analysis() {
+    search_result NIFI-1
+    echo '[{"id":"ses_other","title":"NiFi known issues"}]' >session-list.json
+    run_analysis
+    assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
+    assert_contains "$OUTPUT" "::error::Cannot identify the OpenCode session" "output"
+    assert_file_missing "$DATA_DIR/classification-2.13.0.json"
+}
+
+test_a_failed_session_export_fails_the_analysis() {
+    search_result NIFI-1
+    run_analysis
+    assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
+    assert_contains "$OUTPUT" "::error::Cannot export OpenCode session ses_test." "output"
+    assert_file_missing "$DATA_DIR/classification-2.13.0.json"
 }
 
 test_a_failed_agent_run_is_not_repeated_and_still_writes_the_signature() {
     search_result NIFI-1
-    echo '{"type":"error","error":{"name":"APIError","data":{"message":"Request too large"}}}' >events-1
+    echo "APIError: Request too large" >run-stderr
     echo 1 >run-status
     run_analysis
     assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq 1 "$(run_count)" "number of agent runs"
-    assert_contains "$OUTPUT" "opencode error: APIError: Request too large" "output"
+    assert_contains "$OUTPUT" "APIError: Request too large" "output"
     assert_contains "$OUTPUT" "::error::opencode exited with status 1." "output"
     assert_contains "$(cat upgrade-temp-data/agent-signature.md)" "model-a in=2k" "signature"
 }

@@ -32,6 +32,7 @@ public final class ComponentDescriptorCollector {
 
     private static final Logger LOG = LoggerFactory.getLogger(ComponentDescriptorCollector.class);
 
+    private final NiFiVersion version;
     private final NiFiVersionStrategy strategy;
 
     /**
@@ -41,7 +42,8 @@ public final class ComponentDescriptorCollector {
      * @throws Exception if version detection or strategy initialization fails
      */
     public ComponentDescriptorCollector(final NiFiApiClient client) throws Exception {
-        int majorVersion = detectMajorVersion(client);
+        version = detectVersion(client);
+        int majorVersion = version.getMajor();
         LOG.info("Detected NiFi major version: {}", majorVersion);
         if (majorVersion >= 2) {
             strategy = new NiFi2xStrategy(client);
@@ -61,12 +63,16 @@ public final class ComponentDescriptorCollector {
         return strategy.collect(kind);
     }
 
-    private int detectMajorVersion(final NiFiApiClient apiClient) throws Exception {
+    NiFiVersion getVersion() {
+        return version;
+    }
+
+    private static NiFiVersion detectVersion(final NiFiApiClient apiClient) {
         String raw = new NiFiAboutClient(
                 apiClient.restClient(), apiClient.resolver()).readVersionString();
         var version = NiFiVersion.parse(raw)
                 .orElseThrow(() -> new IllegalArgumentException("Cannot parse NiFi version: " + raw));
         LOG.info("NiFi version string: {}", raw);
-        return version.getMajor();
+        return version;
     }
 }

@@ -65,9 +65,9 @@ test_the_properties_of_each_version_are_exported_from_its_pinned_image_to_its_ow
     run_prepare
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     assert_contains "$(cat calls)" \
-        "--version 2.7.2@sha256:0000 --output-dir ./upgrade-temp-data/nifi-property-exports/2.7.2" "calls"
+        "--version 2.7.2 --image-digest sha256:0000 --output-dir ./upgrade-temp-data/nifi-property-exports/2.7.2" "calls"
     assert_contains "$(cat calls)" \
-        "--version 2.13.0@sha256:1111 --output-dir ./upgrade-temp-data/nifi-property-exports/2.13.0" "calls"
+        "--version 2.13.0 --image-digest sha256:1111 --output-dir ./upgrade-temp-data/nifi-property-exports/2.13.0" "calls"
 }
 
 test_the_export_tool_is_installed_before_the_exports_run() {
@@ -126,10 +126,10 @@ test_a_failed_fetch_of_the_reference_files_stops_before_maven() {
 
 test_a_failed_export_of_the_current_version_fails_the_script() {
     setup_prepare
-    echo "--version 2.7.2@" >mvn-fail
+    echo "--version 2.7.2 --image-digest" >mvn-fail
     run_prepare
     assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
-    assert_not_contains "$(cat calls)" "--version 2.13.0@" "calls"
+    assert_not_contains "$(cat calls)" "--version 2.13.0 --image-digest" "calls"
 }
 
 run_tests
