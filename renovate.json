@@ -133,10 +133,28 @@
     },
     {
       "description": [
-        "Renovate does not regenerate the --hash values in requirements-test.txt, so a bump would fail the python-tests job."
+        "Renovate does not regenerate the --hash values in requirements-test.txt, so a bump would fail the python-tests job. The api-usage-collector requirements stay disabled too."
       ],
       "matchManagers": ["pip_requirements"],
+      "matchFileNames": ["**/requirements-test.txt", "dev/api-usage-collector/requirements.txt"],
       "enabled": false
+    },
+    {
+      "description": [
+        "requirements-openapi.txt pins wheels by hash, and a wheel exists only for the Python versions it was built for. When the Python version of openapi-spec-check.yml and a package in the requirements file both have updates, one PR carries them. A Python bump that no pinned wheel supports fails the OpenAPI check."
+      ],
+      "matchManagers": ["pip_requirements"],
+      "matchFileNames": [".github/workflows/python/requirements-openapi.txt"],
+      "groupName": "OpenAPI validator Python"
+    },
+    {
+      "description": [
+        "Put the Python version of openapi-spec-check.yml in the same group as requirements-openapi.txt. The previous rule gives the reason."
+      ],
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["python"],
+      "matchFileNames": [".github/workflows/openapi-spec-check.yml"],
+      "groupName": "OpenAPI validator Python"
     },
     {
       "description": [
@@ -402,6 +420,7 @@
       },
       {
         "matchManagers": ["pip_requirements"],
+        "matchFileNames": ["**/requirements-test.txt", "dev/api-usage-collector/requirements.txt"],
         "enabled": false
       },
       {

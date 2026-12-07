@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * CLI entry point. Parses arguments, starts NiFi in TestContainers, collects component descriptors,
@@ -33,7 +34,7 @@ public final class Main {
 
     private static final Logger LOG = LoggerFactory.getLogger(Main.class);
 
-    private static final String DEFAULT_VERSION = "2.7.2";
+    private static final Pattern SHA256_DIGEST = Pattern.compile("sha256:[0-9a-f]{64}");
     private static final String DEFAULT_OUTPUT_DIR = "./nifi-api-output";
     private static final int DEFAULT_TIMEOUT = 180;
     private static final int DEFAULT_PORT = 18443;
@@ -41,15 +42,17 @@ public final class Main {
     private Main() { }
 
     /**
-     * Application entry point.
+     * Exports component descriptors from a pinned NiFi image after checking the reported version.
      *
-     * @param args command-line arguments (--version, --output-dir, --timeout, --port);
-     *             each flag must be followed by its value — a flag provided as the last
-     *             argument without a value causes an {@link ArrayIndexOutOfBoundsException}
+     * @param args required {@code --version} and {@code --image-digest} options and optional
+     *             {@code --output-dir}, {@code --timeout}, and {@code --port} options, each followed by its value
+     * @throws IllegalArgumentException if a required option or its value is missing, or the digest is malformed
+     * @throws IllegalStateException if the reported NiFi version differs from {@code --version}
      * @throws Exception if any step of the export process fails
      */
     public static void main(final String[] args) throws Exception {
-        String nifiVersion = DEFAULT_VERSION;
+        String nifiVersion = null;
+        String imageDigest = null;
         String outputDir = DEFAULT_OUTPUT_DIR;
         String username = "admin";
         String password = UUID.randomUUID().toString();
@@ -59,7 +62,10 @@ public final class Main {
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--version":
-                    nifiVersion = args[++i];
+                    nifiVersion = requiredValue(args, ++i);
+                    break;
+                case "--image-digest":
+                    imageDigest = requiredValue(args, ++i);
                     break;
                 case "--output-dir":
                     outputDir = args[++i];
@@ -76,7 +82,10 @@ public final class Main {
             }
         }
 
-        String nifiImage = "apache/nifi:" + nifiVersion;
+        if (nifiVersion == null) {
+            throw new IllegalArgumentException("Missing required option --version");
+        }
+        String nifiImage = pinnedImage(imageDigest);
 
         LOG.info("Starting NiFi API diff tool");
         LOG.info("  version    : {}", nifiVersion);
@@ -94,6 +103,11 @@ public final class Main {
                 apiClient.authenticate(Duration.ofSeconds(timeout));
 
                 ComponentDescriptorCollector collector = new ComponentDescriptorCollector(apiClient);
+                String reportedVersion = collector.getVersion().getRaw();
+                if (!nifiVersion.equals(reportedVersion)) {
+                    throw new IllegalStateException("NiFi reported version %s but --version specifies %s"
+                            .formatted(reportedVersion, nifiVersion));
+                }
                 OutputWriter writer = new OutputWriter(outputDir);
 
                 for (NiFiComponentKind kind : NiFiComponentKind.values()) {
@@ -106,5 +120,22 @@ public final class Main {
                 LOG.info("Done. Output written to: {}", outputDir);
             }
         }
+    }
+
+    private static String requiredValue(final String[] args, final int valueIndex) {
+        if (valueIndex == args.length || args[valueIndex].isBlank() || args[valueIndex].startsWith("--")) {
+            throw new IllegalArgumentException("Missing value for " + args[valueIndex - 1]);
+        }
+        return args[valueIndex];
+    }
+
+    static String pinnedImage(final String imageDigest) {
+        if (imageDigest == null) {
+            throw new IllegalArgumentException("Missing required option --image-digest");
+        }
+        if (!SHA256_DIGEST.matcher(imageDigest).matches()) {
+            throw new IllegalArgumentException("--image-digest requires sha256: followed by 64 lowercase hex digits");
+        }
+        return "apache/nifi@" + imageDigest;
     }
 }

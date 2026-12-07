@@ -1,4 +1,4 @@
-FROM ghcr.io/netcracker/qubership-java-base:25-alpine-2.5.11@sha256:62a1461795efe40eb05b584915cf335f24a4bb6b357faf173e175d454fee48bb
+FROM ghcr.io/netcracker/qubership-java-base:25-alpine-2.6.1@sha256:975814ab8cc45184da7efe36b0595c95b2c70866bde7a8d66b0c5ab7293e1779
 USER root
 RUN apk add --no-cache jq=1.8.2-r0
 # Working directory for the advisor: it writes the report and its temporary files into the current

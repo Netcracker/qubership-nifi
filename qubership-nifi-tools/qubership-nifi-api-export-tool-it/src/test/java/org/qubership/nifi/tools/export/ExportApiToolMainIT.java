@@ -19,21 +19,28 @@ package org.qubership.nifi.tools.export;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * Integration tests that spin up a real NiFi container via TestContainers,
  * run the full Main pipeline, and verify the output file structure.
  * These tests require Docker and take several minutes each.
- * Run selectively: mvn test -pl qubership-nifi-api-export-tool -Dgroups=docker
  */
+@Tag("DockerBased")
 class ExportApiToolMainIT {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final String NIFI_1_28_1_DIGEST =
+            "sha256:80a0e6d255d07ab8155175448ba73d0165e8bf1837f092f835488f049a49787d";
+    private static final String NIFI_2_12_0_DIGEST =
+            "sha256:6f7f2840dbf178c6dd3fa13435b9b358f3be3c6fb7417de467a35a267f4d28ad";
 
     /** Temporary directory provided by JUnit for each test. */
     @TempDir
@@ -43,6 +50,7 @@ class ExportApiToolMainIT {
     void testMainNifi2xProducesValidOutput() throws Exception {
         Main.main(new String[]{
             "--version", "2.12.0",
+            "--image-digest", NIFI_2_12_0_DIGEST,
             "--output-dir", tempDir.toString(),
             "--timeout", "90",
             "--port", "18443"
@@ -55,12 +63,35 @@ class ExportApiToolMainIT {
     void testMainNifi1xProducesValidOutput() throws Exception {
         Main.main(new String[]{
             "--version", "1.28.1",
+            "--image-digest", NIFI_1_28_1_DIGEST,
             "--output-dir", tempDir.toString(),
             "--timeout", "90",
             "--port", "18444"
         });
 
         assertOutputStructure(tempDir.toFile());
+    }
+
+    @Test
+    void versionMismatchLeavesPreviousExportUntouched() throws Exception {
+        Path processors = Files.createDirectory(tempDir.resolve("processors"));
+        Path previousExport = Files.writeString(processors.resolve("GenerateFlowFile.json"), "{}");
+        var error = Assertions.assertThrows(IllegalStateException.class, () -> Main.main(new String[]{
+            "--version", "2.12.0-RC1",
+            "--image-digest", NIFI_2_12_0_DIGEST,
+            "--output-dir", tempDir.toString(),
+            "--timeout", "90",
+            "--port", "18445"
+        }));
+
+        try (var output = Files.walk(tempDir)) {
+            Assertions.assertAll(
+                    () -> Assertions.assertEquals("NiFi reported version 2.12.0 but --version specifies 2.12.0-RC1",
+                            error.getMessage()),
+                    () -> Assertions.assertEquals(List.of(tempDir, processors, previousExport),
+                            output.sorted().toList()),
+                    () -> Assertions.assertEquals("{}", Files.readString(previousExport)));
+        }
     }
 
     private void assertOutputStructure(File outDir) throws Exception {

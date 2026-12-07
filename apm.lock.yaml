@@ -1,5 +1,5 @@
 lockfile_version: '1'
-generated_at: '2026-11-10T00:31:33.625337+00:00'
+generated_at: '2026-11-27T20:50:35.658887+00:00'
 apm_version: 0.35.0
 dependencies:
 - repo_url: _local/nifi-development-kit
@@ -82,7 +82,7 @@ dependencies:
     .cursor/rules/nifi-flow-builder.mdc: sha256:0b9010295d019b18f440e36a5d8169e2d024008efdc9b5425ec976cf653211e9
   source: local
   local_path: ./agent-packages/nifi-development-kit
-  content_hash: sha256:88c8914e962a8ab73afe8af313265eba6209def541ee7cfeb5c512079ef087d0
+  content_hash: sha256:9f072e5556e2dc1d7ecfab927e2e3e9a5461284f5691d1fd47c82003c81e4f9a
 - repo_url: _local/qubership-nifi-docs-maintenance
   name: qubership-nifi-docs-maintenance
   version: 1.0.0
@@ -101,7 +101,7 @@ dependencies:
     .cursor/rules/update-project-documentation.mdc: sha256:dad73340e07947efc24eb06c08e9f80e0b0fb15e069c2c8d32b19f7522e64bbe
   source: local
   local_path: ./agent-packages/qubership-nifi-docs-maintenance
-  content_hash: sha256:d78760f4bf505059ab388dcb38c543ec1fa9ad447cc2a6440591450872de4016
+  content_hash: sha256:18e17f0c42cbf668c70cd2a30b9bd28a5339cadb204b9d1f929523165e522217
 - repo_url: _local/qubership-nifi-lint-hook
   name: qubership-nifi-lint-hook
   version: 1.0.1
@@ -118,7 +118,7 @@ dependencies:
     .cursor/hooks/qubership-nifi-lint-hook/.apm/hooks/lint_changed_file.py: sha256:d83cbb2da7d7b635958b03dd2c8e4a85e8158d105a32f0494a0fa77c3cf0cf10
   source: local
   local_path: ./agent-packages/qubership-nifi-lint-hook
-  content_hash: sha256:9bba9f63a929d3f26abcc7ea05464fd3e59cd7f2bedbaadc2588c44d6d0d5ab0
+  content_hash: sha256:df641e2462f9c64efbe6c33560e33ec131d06f5ac78a7a4f1e571c649a7aa1bf
   target_subset:
   - codex
   - cursor
@@ -134,7 +134,7 @@ dependencies:
     .claude/hooks/qubership-nifi-lint-hook-claude/.apm/hooks/lint_changed_file.py: sha256:d83cbb2da7d7b635958b03dd2c8e4a85e8158d105a32f0494a0fa77c3cf0cf10
   source: local
   local_path: ./agent-packages/qubership-nifi-lint-hook-claude
-  content_hash: sha256:c3b0113b617929997587e6796fb3a864dbe752995b4b80da2f6a6501a583c464
+  content_hash: sha256:04f88f44f57e3f906de6ee979fd211adf93761c3235daec50aeef9143d769acd
   target_subset:
   - claude
 - repo_url: _local/qubership-nifi-linters
@@ -149,7 +149,7 @@ dependencies:
     .cursor/commands/lint.md: sha256:090f2a75ea85c8fa63f8819399eac212f7d48ad0e3e5ea91e540701b4d027804
   source: local
   local_path: ./agent-packages/qubership-nifi-linters
-  content_hash: sha256:6431329e74c5900725ea781a69551a9aaf619c34905beb7b35c0c0ae3c2e21e2
+  content_hash: sha256:57606a042cf2cac3339dc704dcc789bb3e0fe5f53fa407e4a88af8b5250e82b8
 - repo_url: _local/qubership-nifi-troubleshooting
   name: qubership-nifi-troubleshooting
   version: 1.0.0
@@ -180,53 +180,63 @@ dependencies:
     .cursor/rules/nifi-troubleshooting.mdc: sha256:acb207952fae75504f794b8000b37e08eb35d227e7b3b818f3035b92c661fc96
   source: local
   local_path: ./agent-packages/qubership-nifi-troubleshooting
-  content_hash: sha256:b454421e72492dfa635bf561f0525a6f3d0f340c9c8524e050647bcca3233919
+  content_hash: sha256:359b373b9bb7b231f30537d45d988c6ead331a78970199a1726bb3cadb1668cf
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: final-review
   host: github.com
-  resolved_commit: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  resolved_ref: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  version: 1.2.0
+  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  version: 1.3.0
   virtual_path: agent-packages/final-review
   is_virtual: true
   package_type: apm_package
   deployed_files:
   - .agents/skills/final-review
+  - .agents/skills/final-review/SKILL.md
   - .agents/skills/final-review/scripts/comment-drift.py
   - .claude/rules/final-review.md
   - .claude/skills/final-review
+  - .claude/skills/final-review/SKILL.md
   - .claude/skills/final-review/scripts/comment-drift.py
   - .cursor/rules/final-review.mdc
   deployed_file_hashes:
+    .agents/skills/final-review/SKILL.md: sha256:8d2ac2d6c4bc3d7f5dc78ca12b12d66d3608303cb48f9eff1ca57332bff43080
     .agents/skills/final-review/scripts/comment-drift.py: sha256:690ab92375ce9e1ef52dece9d4edd370f98ee3a3509bd5961a7dc845ba705d78
     .claude/rules/final-review.md: sha256:f895f4752ffcab08bc8a5f28f61e7316887976db3f1641fb9beba0b5e6c4ebe1
+    .claude/skills/final-review/SKILL.md: sha256:8d2ac2d6c4bc3d7f5dc78ca12b12d66d3608303cb48f9eff1ca57332bff43080
     .claude/skills/final-review/scripts/comment-drift.py: sha256:690ab92375ce9e1ef52dece9d4edd370f98ee3a3509bd5961a7dc845ba705d78
     .cursor/rules/final-review.mdc: sha256:f55c55585d9d74f77eca4b0c478c23dbdef31740a2d3248e529b7bf9f6982af5
-  content_hash: sha256:1bd0132054cea6ef063fcd97c5309d424e3a36f9eca547507240676de77d6e5f
+  content_hash: sha256:d4091c60458fe84df02f4b2ebeaf2fc456f4b3fe1ef96d0add5a8c449b64e907
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: javadoc-authoring
   host: github.com
-  resolved_commit: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  resolved_ref: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  version: 1.3.0
+  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  version: 1.5.0
   virtual_path: agent-packages/javadoc-authoring
   is_virtual: true
   package_type: apm_package
   deployed_files:
+  - .agents/skills/javadoc-authoring
+  - .agents/skills/javadoc-authoring/SKILL.md
   - .claude/rules/javadoc-authoring.md
+  - .claude/skills/javadoc-authoring
+  - .claude/skills/javadoc-authoring/SKILL.md
   - .cursor/rules/javadoc-authoring.mdc
   deployed_file_hashes:
+    .agents/skills/javadoc-authoring/SKILL.md: sha256:ff68a79cf9da90cba2ba69bf00db5cd2e04548d01d109a87dcbb47404f93a195
     .claude/rules/javadoc-authoring.md: sha256:e8ba2c356cd94a2920e7e751b58ed3ef8f9d9988924b90482a3480bfd1b01df9
+    .claude/skills/javadoc-authoring/SKILL.md: sha256:ff68a79cf9da90cba2ba69bf00db5cd2e04548d01d109a87dcbb47404f93a195
     .cursor/rules/javadoc-authoring.mdc: sha256:769d0a6216c1a63b4b4f6269017e63dfa14a7a65d7d9a358c8a225de26730e6a
-  content_hash: sha256:3ed1bdabf4bf0a2ed2bf662354c25861ae5d995f37b806a8c28e1633da607105
+  content_hash: sha256:46789562c404a3c1f91c41853becd40d0797eceefd82308b15158240d89702a3
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: qubership-repo-essentials
   host: github.com
-  resolved_commit: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  resolved_ref: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
+  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
   version: 1.4.0
   virtual_path: agent-packages/qubership-repo-essentials
   is_virtual: true
@@ -237,30 +247,108 @@ dependencies:
   deployed_file_hashes:
     .claude/rules/qubership-repo-essentials.md: sha256:bc99c3336458e72fc25786fc2d56588a98c351465e456c6b0507e703bcb3ea79
     .cursor/rules/qubership-repo-essentials.mdc: sha256:20375c858fa8bd188d986a139f7a4ce980237add61871864d737e3c582b6faa0
-  content_hash: sha256:75e779479a8c6b43d1c7179f99116050e6deced7a89bb365ab37fb4032b60c04
+  content_hash: sha256:e29bcb424822f5dd1008a9da02699d99e31f5318e83b83c1a0f3af0e9e91e878
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: test-authoring
   host: github.com
-  resolved_commit: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  resolved_ref: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  version: 1.2.0
+  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  version: 1.3.0
   virtual_path: agent-packages/test-authoring
   is_virtual: true
   package_type: apm_package
   deployed_files:
+  - .agents/skills/test-authoring
+  - .agents/skills/test-authoring/SKILL.md
+  - .agents/skills/test-authoring/references/go/testify.md
+  - .agents/skills/test-authoring/references/go/testing.md
+  - .agents/skills/test-authoring/references/java/archunit.md
+  - .agents/skills/test-authoring/references/java/assertj.md
+  - .agents/skills/test-authoring/references/java/hamcrest.md
+  - .agents/skills/test-authoring/references/java/jetcheck.md
+  - .agents/skills/test-authoring/references/java/junit4-assert.md
+  - .agents/skills/test-authoring/references/java/junit4.md
+  - .agents/skills/test-authoring/references/java/junit5-assertions.md
+  - .agents/skills/test-authoring/references/java/junit5.md
+  - .agents/skills/test-authoring/references/java/mockito.md
+  - .agents/skills/test-authoring/references/java/truth.md
+  - .agents/skills/test-authoring/references/javascript/jest.md
+  - .agents/skills/test-authoring/references/javascript/node-test.md
+  - .agents/skills/test-authoring/references/javascript/vitest.md
+  - .agents/skills/test-authoring/references/mutation-tools.md
+  - .agents/skills/test-authoring/references/python/pytest.md
+  - .agents/skills/test-authoring/references/rust/libtest.md
   - .claude/rules/test-authoring.md
+  - .claude/skills/test-authoring
+  - .claude/skills/test-authoring/SKILL.md
+  - .claude/skills/test-authoring/references/go/testify.md
+  - .claude/skills/test-authoring/references/go/testing.md
+  - .claude/skills/test-authoring/references/java/archunit.md
+  - .claude/skills/test-authoring/references/java/assertj.md
+  - .claude/skills/test-authoring/references/java/hamcrest.md
+  - .claude/skills/test-authoring/references/java/jetcheck.md
+  - .claude/skills/test-authoring/references/java/junit4-assert.md
+  - .claude/skills/test-authoring/references/java/junit4.md
+  - .claude/skills/test-authoring/references/java/junit5-assertions.md
+  - .claude/skills/test-authoring/references/java/junit5.md
+  - .claude/skills/test-authoring/references/java/mockito.md
+  - .claude/skills/test-authoring/references/java/truth.md
+  - .claude/skills/test-authoring/references/javascript/jest.md
+  - .claude/skills/test-authoring/references/javascript/node-test.md
+  - .claude/skills/test-authoring/references/javascript/vitest.md
+  - .claude/skills/test-authoring/references/mutation-tools.md
+  - .claude/skills/test-authoring/references/python/pytest.md
+  - .claude/skills/test-authoring/references/rust/libtest.md
   - .cursor/rules/test-authoring.mdc
   deployed_file_hashes:
+    .agents/skills/test-authoring/SKILL.md: sha256:c1a83e3a8aecf3c58b62da276236a578389fbad877693374aa7466f875d6a726
+    .agents/skills/test-authoring/references/go/testify.md: sha256:6169ed2c687b2bc67a3e99856b85e6614d6f3592fa99eac97f89c1c7bfe3132a
+    .agents/skills/test-authoring/references/go/testing.md: sha256:b7e332e31b7f510ac9708e5f9a3eb7d926aa2020f113f15412675732a1ed2151
+    .agents/skills/test-authoring/references/java/archunit.md: sha256:8b22a316dc3fee26ed7705b27a795799dbf166f5e19095e2711f006985df411b
+    .agents/skills/test-authoring/references/java/assertj.md: sha256:60bf464539ba15ae47c75a94514c7f5bc5915fb797cc68cfacb75967ab7e6da3
+    .agents/skills/test-authoring/references/java/hamcrest.md: sha256:fbb9104ae1b019e3b97233b8850a5fed4b9078e994e21dc34d22a72c61d05a90
+    .agents/skills/test-authoring/references/java/jetcheck.md: sha256:0f56bbbc0ef51bc1380ffc5ef165d0debba328fc32f5135cbb01662bf0a4d5b2
+    .agents/skills/test-authoring/references/java/junit4-assert.md: sha256:1319491843e3e459be6ffae28c118555cea606e41a7a1cba53c7c373b18f6e5a
+    .agents/skills/test-authoring/references/java/junit4.md: sha256:9627a9d5cbc8149f5086203ad9f50a6d2c313f3d02873d30b324b7a5db301877
+    .agents/skills/test-authoring/references/java/junit5-assertions.md: sha256:b55729f486fbaea1dc8911b9d55fff1d681061a37a83b74fdbeef525542f87e5
+    .agents/skills/test-authoring/references/java/junit5.md: sha256:d6925721bd033d05d3891a12d6d482ab91c2ab16ef3de0d02fe0fc834cf3bc26
+    .agents/skills/test-authoring/references/java/mockito.md: sha256:dea1ed1247e2ae798c7ff839471e192294f582be33283a27f94c9695a392bec2
+    .agents/skills/test-authoring/references/java/truth.md: sha256:bd6b6a9470acc710f05a09408de1d4f633ec241ca28c7db688e212a914d2605a
+    .agents/skills/test-authoring/references/javascript/jest.md: sha256:21cfe35a8f52a726ecfdb0735a8478b566a1d6667f0671e5114b2d052000224b
+    .agents/skills/test-authoring/references/javascript/node-test.md: sha256:75e537dbb9100cd7d9b385bd9a743b00c4e092dac78211949220da9281d0c872
+    .agents/skills/test-authoring/references/javascript/vitest.md: sha256:e7ff8097d7f7999829d7ee43c4e58fb3947653b719302c17ea7ce4806970d367
+    .agents/skills/test-authoring/references/mutation-tools.md: sha256:959663892db206bf40c652e42e4a4ee334a727d084f9fb427587369fb6ee2940
+    .agents/skills/test-authoring/references/python/pytest.md: sha256:a8e9553359e9b42faabb8e46119aa36f0692006c67d19a077e0fce290c05458a
+    .agents/skills/test-authoring/references/rust/libtest.md: sha256:77c7634e36a6d24b975180a1003cfd1d39277420ad3a24b4cb24fc36b46119e9
     .claude/rules/test-authoring.md: sha256:538d9f18993dd3fec2dd39216cf87ae2bed5af4d2197987422ebb133c5c513ab
+    .claude/skills/test-authoring/SKILL.md: sha256:c1a83e3a8aecf3c58b62da276236a578389fbad877693374aa7466f875d6a726
+    .claude/skills/test-authoring/references/go/testify.md: sha256:6169ed2c687b2bc67a3e99856b85e6614d6f3592fa99eac97f89c1c7bfe3132a
+    .claude/skills/test-authoring/references/go/testing.md: sha256:b7e332e31b7f510ac9708e5f9a3eb7d926aa2020f113f15412675732a1ed2151
+    .claude/skills/test-authoring/references/java/archunit.md: sha256:8b22a316dc3fee26ed7705b27a795799dbf166f5e19095e2711f006985df411b
+    .claude/skills/test-authoring/references/java/assertj.md: sha256:60bf464539ba15ae47c75a94514c7f5bc5915fb797cc68cfacb75967ab7e6da3
+    .claude/skills/test-authoring/references/java/hamcrest.md: sha256:fbb9104ae1b019e3b97233b8850a5fed4b9078e994e21dc34d22a72c61d05a90
+    .claude/skills/test-authoring/references/java/jetcheck.md: sha256:0f56bbbc0ef51bc1380ffc5ef165d0debba328fc32f5135cbb01662bf0a4d5b2
+    .claude/skills/test-authoring/references/java/junit4-assert.md: sha256:1319491843e3e459be6ffae28c118555cea606e41a7a1cba53c7c373b18f6e5a
+    .claude/skills/test-authoring/references/java/junit4.md: sha256:9627a9d5cbc8149f5086203ad9f50a6d2c313f3d02873d30b324b7a5db301877
+    .claude/skills/test-authoring/references/java/junit5-assertions.md: sha256:b55729f486fbaea1dc8911b9d55fff1d681061a37a83b74fdbeef525542f87e5
+    .claude/skills/test-authoring/references/java/junit5.md: sha256:d6925721bd033d05d3891a12d6d482ab91c2ab16ef3de0d02fe0fc834cf3bc26
+    .claude/skills/test-authoring/references/java/mockito.md: sha256:dea1ed1247e2ae798c7ff839471e192294f582be33283a27f94c9695a392bec2
+    .claude/skills/test-authoring/references/java/truth.md: sha256:bd6b6a9470acc710f05a09408de1d4f633ec241ca28c7db688e212a914d2605a
+    .claude/skills/test-authoring/references/javascript/jest.md: sha256:21cfe35a8f52a726ecfdb0735a8478b566a1d6667f0671e5114b2d052000224b
+    .claude/skills/test-authoring/references/javascript/node-test.md: sha256:75e537dbb9100cd7d9b385bd9a743b00c4e092dac78211949220da9281d0c872
+    .claude/skills/test-authoring/references/javascript/vitest.md: sha256:e7ff8097d7f7999829d7ee43c4e58fb3947653b719302c17ea7ce4806970d367
+    .claude/skills/test-authoring/references/mutation-tools.md: sha256:959663892db206bf40c652e42e4a4ee334a727d084f9fb427587369fb6ee2940
+    .claude/skills/test-authoring/references/python/pytest.md: sha256:a8e9553359e9b42faabb8e46119aa36f0692006c67d19a077e0fce290c05458a
+    .claude/skills/test-authoring/references/rust/libtest.md: sha256:77c7634e36a6d24b975180a1003cfd1d39277420ad3a24b4cb24fc36b46119e9
     .cursor/rules/test-authoring.mdc: sha256:ac94a1d80bcaa9806861d72003e1720cf745de4c6f51b2f8b18cbf513b8e1220
-  content_hash: sha256:614cc7512b8300122ee5029a7c4d29e162e6c5158e2f2b769e336154ea39a24e
+  content_hash: sha256:92b11d83245efb99c9edab71f6bbddf4897b5cd76c52574d30d1666d58a83d8a
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: apm-authoring
   host: github.com
-  resolved_commit: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  resolved_ref: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
+  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
   version: 1.2.1
   virtual_path: agent-packages/apm-authoring
   is_virtual: true
@@ -268,19 +356,25 @@ dependencies:
   resolved_by: Netcracker/qubership-ai-packages
   package_type: apm_package
   deployed_files:
+  - .agents/skills/apm-authoring
+  - .agents/skills/apm-authoring/SKILL.md
   - .claude/rules/apm-authoring.md
+  - .claude/skills/apm-authoring
+  - .claude/skills/apm-authoring/SKILL.md
   - .cursor/rules/apm-authoring.mdc
   deployed_file_hashes:
+    .agents/skills/apm-authoring/SKILL.md: sha256:e9770b84b437fbd7cdc73ef4dd047acd338f425ab4d9c05fc2d99a52d17b200b
     .claude/rules/apm-authoring.md: sha256:5c4185d3d69333a810c01f5e26a8ea46b033e7082a21f1551433d6c97d8a24a2
+    .claude/skills/apm-authoring/SKILL.md: sha256:e9770b84b437fbd7cdc73ef4dd047acd338f425ab4d9c05fc2d99a52d17b200b
     .cursor/rules/apm-authoring.mdc: sha256:f5935b93802f6b703f4340b3b491a06428daa1856f2036f0cac97dc2f8b65c7d
   content_hash: sha256:62deff0de177223ebc3c5b0498c3567dbbba2102fe869d933190ca578422c1a7
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: change-description-authoring
   host: github.com
-  resolved_commit: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  resolved_ref: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  version: 1.8.0
+  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  version: 1.9.0
   virtual_path: agent-packages/change-description-authoring
   is_virtual: true
   depth: 2
@@ -288,23 +382,27 @@ dependencies:
   package_type: apm_package
   deployed_files:
   - .agents/skills/change-description-authoring
+  - .agents/skills/change-description-authoring/SKILL.md
   - .agents/skills/change-description-authoring/references/merge-model.md
   - .claude/rules/change-description-authoring.md
   - .claude/skills/change-description-authoring
+  - .claude/skills/change-description-authoring/SKILL.md
   - .claude/skills/change-description-authoring/references/merge-model.md
   - .cursor/rules/change-description-authoring.mdc
   deployed_file_hashes:
-    .agents/skills/change-description-authoring/references/merge-model.md: sha256:039e97546d1d40b6947a923b369d2139b77ef51838e42ba88c8be9cb8110cd6b
+    .agents/skills/change-description-authoring/SKILL.md: sha256:7b3d9751f96fa1eaa685fb766d8b2186ea125131be0a6b4fff536a00e051a3c0
+    .agents/skills/change-description-authoring/references/merge-model.md: sha256:89eb1d3671e82008a987055c310d9096a83c0ef8668bada0124726c54cfbc703
     .claude/rules/change-description-authoring.md: sha256:874c537436380c5a66a67ef11c9165141e5f27d7b055774fc941cff987e6beb2
-    .claude/skills/change-description-authoring/references/merge-model.md: sha256:039e97546d1d40b6947a923b369d2139b77ef51838e42ba88c8be9cb8110cd6b
+    .claude/skills/change-description-authoring/SKILL.md: sha256:7b3d9751f96fa1eaa685fb766d8b2186ea125131be0a6b4fff536a00e051a3c0
+    .claude/skills/change-description-authoring/references/merge-model.md: sha256:89eb1d3671e82008a987055c310d9096a83c0ef8668bada0124726c54cfbc703
     .cursor/rules/change-description-authoring.mdc: sha256:654904a7beea8515f694e2000f09420dfba321a4f01a4b5721e2afc04b3cc790
-  content_hash: sha256:a0819e071238eccc92f4bc03ad52fa9be8d90c6daf5f92d095770e6f26afb8ce
+  content_hash: sha256:ecca028ec06e873d12d1e9987498f03beeccf8a6ca3906921e1088cf2750960f
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: docs-page-authoring
   host: github.com
-  resolved_commit: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  resolved_ref: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
+  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
   version: 1.1.0
   virtual_path: agent-packages/docs-page-authoring
   is_virtual: true
@@ -312,18 +410,24 @@ dependencies:
   resolved_by: Netcracker/qubership-ai-packages
   package_type: apm_package
   deployed_files:
+  - .agents/skills/docs-page-authoring
+  - .agents/skills/docs-page-authoring/SKILL.md
   - .claude/rules/docs-page-authoring.md
+  - .claude/skills/docs-page-authoring
+  - .claude/skills/docs-page-authoring/SKILL.md
   - .cursor/rules/docs-page-authoring.mdc
   deployed_file_hashes:
+    .agents/skills/docs-page-authoring/SKILL.md: sha256:30dc95a49d2a524710a8cc81aa665d49de75f3fb262f6466565578deeaf5dca7
     .claude/rules/docs-page-authoring.md: sha256:7939dec1bf2914c4e3af148a6057abfe2b4fa97192b3f55eeabc4ae2b7cb90a2
+    .claude/skills/docs-page-authoring/SKILL.md: sha256:30dc95a49d2a524710a8cc81aa665d49de75f3fb262f6466565578deeaf5dca7
     .cursor/rules/docs-page-authoring.mdc: sha256:2db4b9740f5efc94a764d1ca34cfd8f73d50af7e04ef6bc4c8252a239aa1d2fd
   content_hash: sha256:65a36854033ed41ce75aca142654d27a39211236a9369fffd824591a2c411f6a
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: english-us-developer-style
   host: github.com
-  resolved_commit: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  resolved_ref: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
+  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
   version: 2.2.0
   virtual_path: agent-packages/english-us-developer-style
   is_virtual: true
@@ -331,18 +435,24 @@ dependencies:
   resolved_by: Netcracker/qubership-ai-packages
   package_type: apm_package
   deployed_files:
+  - .agents/skills/english-developer-style
+  - .agents/skills/english-developer-style/SKILL.md
   - .claude/rules/english-developer-style.md
+  - .claude/skills/english-developer-style
+  - .claude/skills/english-developer-style/SKILL.md
   - .cursor/rules/english-developer-style.mdc
   deployed_file_hashes:
+    .agents/skills/english-developer-style/SKILL.md: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
     .claude/rules/english-developer-style.md: sha256:2da9f6889756beb319a6395f3f363826d144b9b48c97d742cfd1a89ce0017d58
+    .claude/skills/english-developer-style/SKILL.md: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
     .cursor/rules/english-developer-style.mdc: sha256:e6e830aa5469bcadacd7019c0421f84af09889e16db8a1225f2ad6f34a748fa9
   content_hash: sha256:89d056a026b5f5dac3d67928e3bd149a49b34db4b063dbd776e0a6e0c01696b7
 - repo_url: netcracker/qubership-ai-packages
   materialization_repo_url: Netcracker/qubership-ai-packages
   name: markdown-line-length-120
   host: github.com
-  resolved_commit: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
-  resolved_ref: 2923c287f1ec81cd0c55b4461b27ee7a8e041d75
+  resolved_commit: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
+  resolved_ref: 5db2bed23ca67fb3df59a3a47ba06ddc6e7ea829
   version: 1.0.1
   virtual_path: agent-packages/markdown-line-length-120
   is_virtual: true
@@ -366,8 +476,8 @@ dependencies:
   materialization_repo_url: Netcracker/qubership-workflow-hub
   name: qubership-workflow-hub-usage
   host: github.com
-  resolved_commit: 3511065e91edef101ca84ed1c88cfef7120dface
-  resolved_ref: 3511065e91edef101ca84ed1c88cfef7120dface
+  resolved_commit: e6afd0a6bcc4f24d73e3e4d5fb9a31ada009e3f1
+  resolved_ref: e6afd0a6bcc4f24d73e3e4d5fb9a31ada009e3f1
   version: 1.0.0
   virtual_path: agent-packages/qubership-workflow-hub-usage
   is_virtual: true
@@ -418,7 +528,7 @@ dependencies:
   - .claude/skills/qubership-workflow-conventions/zizmor-rules.md
   - .cursor/rules/qubership-workflow-hub-usage.mdc
   deployed_file_hashes:
-    .agents/skills/qubership-actions-guide/SKILL.md: sha256:209a8bf5a0099b9298013616bfd74f169fb3d46237d80914a782b3ba90cdb130
+    .agents/skills/qubership-actions-guide/SKILL.md: sha256:47b22501e9f19a38bdb2918ca9cf0c26a8d8b30d746b975f1933006cd93f29ff
     .agents/skills/qubership-actions-guide/cla.md: sha256:245533ccd1f9c6413e0a1b83cdb2d9f7d8e065a9fdb2d5a0fe9694b8b59b57f1
     .agents/skills/qubership-actions-guide/cleanup.md: sha256:05b82bb4f1933c39981600ac53f916c510741eb25d3636b8b99bc31a600f7560
     .agents/skills/qubership-actions-guide/docker.md: sha256:50859ac4df9bc845d383cf47cb3dcf8a8846fae4b9d3bbbbd42e265338bcb65b
@@ -427,8 +537,8 @@ dependencies:
     .agents/skills/qubership-actions-guide/notifications.md: sha256:924424eb5dcdc17fdcb155a090af714a09e906e0808a520262dc7c2b0a4c5f5c
     .agents/skills/qubership-actions-guide/pr.md: sha256:b584affbec960cac32d107806ebf7fe10394609788941579c42c1b38c478f1f9
     .agents/skills/qubership-actions-guide/release.md: sha256:d26279c090f6e75733683c93e2c9f75413dd4293004d83960d784a2ee24303c8
-    .agents/skills/qubership-actions-guide/security.md: sha256:1c9ccbc41dd3524783efa0891036ea6c5680f4aacf74452ee65716a5a9f825aa
-    .agents/skills/qubership-actions-guide/utilities.md: sha256:48d8766f47b1831682f4701ab323855bbc04e6689feda7eb2f8892a47a37cdcf
+    .agents/skills/qubership-actions-guide/security.md: sha256:0eaee43ba8f688eb81463290636ddd162e42c665af4027a238e79ad12f92592f
+    .agents/skills/qubership-actions-guide/utilities.md: sha256:6eb806bfe16d08fc0978d7df23422579a38c27829cb089666bad7ff46b1c2051
     .agents/skills/qubership-templates-guide/SKILL.md: sha256:1b8c37cfd3e230a3b145118957d7545baa73eee1d47a25d9186ae680e051fc44
     .agents/skills/qubership-workflow-conventions/SKILL.md: sha256:4e73031615cf16fa3ed72ff1bd66c2a2e1ddf4e44c9cf34cd931ce0e105aa1bf
     .agents/skills/qubership-workflow-conventions/debugging-playbook.md: sha256:4609eff134db5534ed21be6772e0595369c32525aecd25c9b9d8b0ffcbeabcfa
@@ -436,7 +546,7 @@ dependencies:
     .agents/skills/qubership-workflow-conventions/workflow-patterns.md: sha256:5e3162d18c8d8a205dd5a42a30e7d20447135de535786fb43ce384f184707b25
     .agents/skills/qubership-workflow-conventions/zizmor-rules.md: sha256:f0b1e9aa4def06f87e0bb8fff6ef23cdcfbd0565891cd64b274460e8029034dc
     .claude/rules/qubership-workflow-hub-usage.md: sha256:3b936301f81645936d916eb4b21578b8721dc373b521062860d7ed7731681636
-    .claude/skills/qubership-actions-guide/SKILL.md: sha256:209a8bf5a0099b9298013616bfd74f169fb3d46237d80914a782b3ba90cdb130
+    .claude/skills/qubership-actions-guide/SKILL.md: sha256:47b22501e9f19a38bdb2918ca9cf0c26a8d8b30d746b975f1933006cd93f29ff
     .claude/skills/qubership-actions-guide/cla.md: sha256:245533ccd1f9c6413e0a1b83cdb2d9f7d8e065a9fdb2d5a0fe9694b8b59b57f1
     .claude/skills/qubership-actions-guide/cleanup.md: sha256:05b82bb4f1933c39981600ac53f916c510741eb25d3636b8b99bc31a600f7560
     .claude/skills/qubership-actions-guide/docker.md: sha256:50859ac4df9bc845d383cf47cb3dcf8a8846fae4b9d3bbbbd42e265338bcb65b
@@ -445,8 +555,8 @@ dependencies:
     .claude/skills/qubership-actions-guide/notifications.md: sha256:924424eb5dcdc17fdcb155a090af714a09e906e0808a520262dc7c2b0a4c5f5c
     .claude/skills/qubership-actions-guide/pr.md: sha256:b584affbec960cac32d107806ebf7fe10394609788941579c42c1b38c478f1f9
     .claude/skills/qubership-actions-guide/release.md: sha256:d26279c090f6e75733683c93e2c9f75413dd4293004d83960d784a2ee24303c8
-    .claude/skills/qubership-actions-guide/security.md: sha256:1c9ccbc41dd3524783efa0891036ea6c5680f4aacf74452ee65716a5a9f825aa
-    .claude/skills/qubership-actions-guide/utilities.md: sha256:48d8766f47b1831682f4701ab323855bbc04e6689feda7eb2f8892a47a37cdcf
+    .claude/skills/qubership-actions-guide/security.md: sha256:0eaee43ba8f688eb81463290636ddd162e42c665af4027a238e79ad12f92592f
+    .claude/skills/qubership-actions-guide/utilities.md: sha256:6eb806bfe16d08fc0978d7df23422579a38c27829cb089666bad7ff46b1c2051
     .claude/skills/qubership-templates-guide/SKILL.md: sha256:1b8c37cfd3e230a3b145118957d7545baa73eee1d47a25d9186ae680e051fc44
     .claude/skills/qubership-workflow-conventions/SKILL.md: sha256:4e73031615cf16fa3ed72ff1bd66c2a2e1ddf4e44c9cf34cd931ce0e105aa1bf
     .claude/skills/qubership-workflow-conventions/debugging-playbook.md: sha256:4609eff134db5534ed21be6772e0595369c32525aecd25c9b9d8b0ffcbeabcfa
@@ -454,7 +564,7 @@ dependencies:
     .claude/skills/qubership-workflow-conventions/workflow-patterns.md: sha256:5e3162d18c8d8a205dd5a42a30e7d20447135de535786fb43ce384f184707b25
     .claude/skills/qubership-workflow-conventions/zizmor-rules.md: sha256:f0b1e9aa4def06f87e0bb8fff6ef23cdcfbd0565891cd64b274460e8029034dc
     .cursor/rules/qubership-workflow-hub-usage.mdc: sha256:4370214b5f0aa197a566188742fcb9f3403ceab32f5703aaab8f7d6926f238b2
-  content_hash: sha256:6d135ff9b92ab29986cc6c64265e6f7abc3c4f223726ed4b1a429dc2556a2689
+  content_hash: sha256:2dc1f71627197baa20e9e90909367fad17aec18d652cef85ce92d993a188a860
 deployments:
 - kind: project-relative
   target: claude
@@ -602,6 +712,24 @@ deployments:
   content_hash: sha256:e680628acc6ee9db850a4456eb55e1ad1d07c2d9830236ae3c3008365d52e8a7
 - kind: project-relative
   target: claude
+  value: .claude/skills/apm-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/apm-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/apm-authoring
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/apm-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/apm-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/apm-authoring
+  content_hash: sha256:e9770b84b437fbd7cdc73ef4dd047acd338f425ab4d9c05fc2d99a52d17b200b
+- kind: project-relative
+  target: claude
   value: .claude/skills/change-description-authoring
   runtime: null
   scope: project
@@ -611,13 +739,58 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/change-description-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/change-description-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/change-description-authoring
+  content_hash: sha256:7b3d9751f96fa1eaa685fb766d8b2186ea125131be0a6b4fff536a00e051a3c0
+- kind: project-relative
+  target: claude
   value: .claude/skills/change-description-authoring/references/merge-model.md
   runtime: null
   scope: project
   owners:
   - netcracker/qubership-ai-packages/agent-packages/change-description-authoring
   active_owner: netcracker/qubership-ai-packages/agent-packages/change-description-authoring
-  content_hash: sha256:039e97546d1d40b6947a923b369d2139b77ef51838e42ba88c8be9cb8110cd6b
+  content_hash: sha256:89eb1d3671e82008a987055c310d9096a83c0ef8668bada0124726c54cfbc703
+- kind: project-relative
+  target: claude
+  value: .claude/skills/docs-page-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/docs-page-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/docs-page-authoring
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/docs-page-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/docs-page-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/docs-page-authoring
+  content_hash: sha256:30dc95a49d2a524710a8cc81aa665d49de75f3fb262f6466565578deeaf5dca7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/english-developer-style
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/english-developer-style/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  content_hash: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
 - kind: project-relative
   target: claude
   value: .claude/skills/final-review
@@ -629,6 +802,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/final-review/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/final-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/final-review
+  content_hash: sha256:8d2ac2d6c4bc3d7f5dc78ca12b12d66d3608303cb48f9eff1ca57332bff43080
+- kind: project-relative
+  target: claude
   value: .claude/skills/final-review/scripts/comment-drift.py
   runtime: null
   scope: project
@@ -636,6 +818,24 @@ deployments:
   - netcracker/qubership-ai-packages/agent-packages/final-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/final-review
   content_hash: sha256:690ab92375ce9e1ef52dece9d4edd370f98ee3a3509bd5961a7dc845ba705d78
+- kind: project-relative
+  target: claude
+  value: .claude/skills/javadoc-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/javadoc-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/javadoc-authoring
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/javadoc-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/javadoc-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/javadoc-authoring
+  content_hash: sha256:ff68a79cf9da90cba2ba69bf00db5cd2e04548d01d109a87dcbb47404f93a195
 - kind: project-relative
   target: claude
   value: .claude/skills/markdown-line-length-120
@@ -878,7 +1078,7 @@ deployments:
   owners:
   - netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
   active_owner: netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
-  content_hash: sha256:209a8bf5a0099b9298013616bfd74f169fb3d46237d80914a782b3ba90cdb130
+  content_hash: sha256:47b22501e9f19a38bdb2918ca9cf0c26a8d8b30d746b975f1933006cd93f29ff
 - kind: project-relative
   target: claude
   value: .claude/skills/qubership-actions-guide/cla.md
@@ -959,7 +1159,7 @@ deployments:
   owners:
   - netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
   active_owner: netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
-  content_hash: sha256:1c9ccbc41dd3524783efa0891036ea6c5680f4aacf74452ee65716a5a9f825aa
+  content_hash: sha256:0eaee43ba8f688eb81463290636ddd162e42c665af4027a238e79ad12f92592f
 - kind: project-relative
   target: claude
   value: .claude/skills/qubership-actions-guide/utilities.md
@@ -968,7 +1168,7 @@ deployments:
   owners:
   - netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
   active_owner: netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
-  content_hash: sha256:48d8766f47b1831682f4701ab323855bbc04e6689feda7eb2f8892a47a37cdcf
+  content_hash: sha256:6eb806bfe16d08fc0978d7df23422579a38c27829cb089666bad7ff46b1c2051
 - kind: project-relative
   target: claude
   value: .claude/skills/qubership-templates-guide
@@ -1043,6 +1243,186 @@ deployments:
   content_hash: sha256:f0b1e9aa4def06f87e0bb8fff6ef23cdcfbd0565891cd64b274460e8029034dc
 - kind: project-relative
   target: claude
+  value: .claude/skills/test-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:c1a83e3a8aecf3c58b62da276236a578389fbad877693374aa7466f875d6a726
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/go/testify.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:6169ed2c687b2bc67a3e99856b85e6614d6f3592fa99eac97f89c1c7bfe3132a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/go/testing.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:b7e332e31b7f510ac9708e5f9a3eb7d926aa2020f113f15412675732a1ed2151
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/java/archunit.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:8b22a316dc3fee26ed7705b27a795799dbf166f5e19095e2711f006985df411b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/java/assertj.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:60bf464539ba15ae47c75a94514c7f5bc5915fb797cc68cfacb75967ab7e6da3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/java/hamcrest.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:fbb9104ae1b019e3b97233b8850a5fed4b9078e994e21dc34d22a72c61d05a90
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/java/jetcheck.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:0f56bbbc0ef51bc1380ffc5ef165d0debba328fc32f5135cbb01662bf0a4d5b2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/java/junit4-assert.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:1319491843e3e459be6ffae28c118555cea606e41a7a1cba53c7c373b18f6e5a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/java/junit4.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:9627a9d5cbc8149f5086203ad9f50a6d2c313f3d02873d30b324b7a5db301877
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/java/junit5-assertions.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:b55729f486fbaea1dc8911b9d55fff1d681061a37a83b74fdbeef525542f87e5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/java/junit5.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:d6925721bd033d05d3891a12d6d482ab91c2ab16ef3de0d02fe0fc834cf3bc26
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/java/mockito.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:dea1ed1247e2ae798c7ff839471e192294f582be33283a27f94c9695a392bec2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/java/truth.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:bd6b6a9470acc710f05a09408de1d4f633ec241ca28c7db688e212a914d2605a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/javascript/jest.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:21cfe35a8f52a726ecfdb0735a8478b566a1d6667f0671e5114b2d052000224b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/javascript/node-test.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:75e537dbb9100cd7d9b385bd9a743b00c4e092dac78211949220da9281d0c872
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/javascript/vitest.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:e7ff8097d7f7999829d7ee43c4e58fb3947653b719302c17ea7ce4806970d367
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/mutation-tools.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:959663892db206bf40c652e42e4a4ee334a727d084f9fb427587369fb6ee2940
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/python/pytest.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:a8e9553359e9b42faabb8e46119aa36f0692006c67d19a077e0fce290c05458a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/test-authoring/references/rust/libtest.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:77c7634e36a6d24b975180a1003cfd1d39277420ad3a24b4cb24fc36b46119e9
+- kind: project-relative
+  target: claude
   value: .claude/skills/update-project-documentation
   runtime: null
   scope: project
@@ -1061,6 +1441,24 @@ deployments:
   content_hash: sha256:b865531716b89ec89d3f12ea4e52659714707a9a7bafd8b6d835fca8a0488383
 - kind: project-relative
   target: codex
+  value: .agents/skills/apm-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/apm-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/apm-authoring
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/apm-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/apm-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/apm-authoring
+  content_hash: sha256:e9770b84b437fbd7cdc73ef4dd047acd338f425ab4d9c05fc2d99a52d17b200b
+- kind: project-relative
+  target: codex
   value: .agents/skills/change-description-authoring
   runtime: null
   scope: project
@@ -1070,13 +1468,58 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/change-description-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/change-description-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/change-description-authoring
+  content_hash: sha256:7b3d9751f96fa1eaa685fb766d8b2186ea125131be0a6b4fff536a00e051a3c0
+- kind: project-relative
+  target: codex
   value: .agents/skills/change-description-authoring/references/merge-model.md
   runtime: null
   scope: project
   owners:
   - netcracker/qubership-ai-packages/agent-packages/change-description-authoring
   active_owner: netcracker/qubership-ai-packages/agent-packages/change-description-authoring
-  content_hash: sha256:039e97546d1d40b6947a923b369d2139b77ef51838e42ba88c8be9cb8110cd6b
+  content_hash: sha256:89eb1d3671e82008a987055c310d9096a83c0ef8668bada0124726c54cfbc703
+- kind: project-relative
+  target: codex
+  value: .agents/skills/docs-page-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/docs-page-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/docs-page-authoring
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/docs-page-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/docs-page-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/docs-page-authoring
+  content_hash: sha256:30dc95a49d2a524710a8cc81aa665d49de75f3fb262f6466565578deeaf5dca7
+- kind: project-relative
+  target: codex
+  value: .agents/skills/english-developer-style
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/english-developer-style/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  active_owner: netcracker/qubership-ai-packages/agent-packages/english-us-developer-style
+  content_hash: sha256:43caeff249a4fd7600c365241f042ca4ac069581f891dca6ebee645102c3097a
 - kind: project-relative
   target: codex
   value: .agents/skills/final-review
@@ -1088,6 +1531,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/final-review/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/final-review
+  active_owner: netcracker/qubership-ai-packages/agent-packages/final-review
+  content_hash: sha256:8d2ac2d6c4bc3d7f5dc78ca12b12d66d3608303cb48f9eff1ca57332bff43080
+- kind: project-relative
+  target: codex
   value: .agents/skills/final-review/scripts/comment-drift.py
   runtime: null
   scope: project
@@ -1095,6 +1547,24 @@ deployments:
   - netcracker/qubership-ai-packages/agent-packages/final-review
   active_owner: netcracker/qubership-ai-packages/agent-packages/final-review
   content_hash: sha256:690ab92375ce9e1ef52dece9d4edd370f98ee3a3509bd5961a7dc845ba705d78
+- kind: project-relative
+  target: codex
+  value: .agents/skills/javadoc-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/javadoc-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/javadoc-authoring
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/javadoc-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/javadoc-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/javadoc-authoring
+  content_hash: sha256:ff68a79cf9da90cba2ba69bf00db5cd2e04548d01d109a87dcbb47404f93a195
 - kind: project-relative
   target: codex
   value: .agents/skills/markdown-line-length-120
@@ -1337,7 +1807,7 @@ deployments:
   owners:
   - netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
   active_owner: netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
-  content_hash: sha256:209a8bf5a0099b9298013616bfd74f169fb3d46237d80914a782b3ba90cdb130
+  content_hash: sha256:47b22501e9f19a38bdb2918ca9cf0c26a8d8b30d746b975f1933006cd93f29ff
 - kind: project-relative
   target: codex
   value: .agents/skills/qubership-actions-guide/cla.md
@@ -1418,7 +1888,7 @@ deployments:
   owners:
   - netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
   active_owner: netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
-  content_hash: sha256:1c9ccbc41dd3524783efa0891036ea6c5680f4aacf74452ee65716a5a9f825aa
+  content_hash: sha256:0eaee43ba8f688eb81463290636ddd162e42c665af4027a238e79ad12f92592f
 - kind: project-relative
   target: codex
   value: .agents/skills/qubership-actions-guide/utilities.md
@@ -1427,7 +1897,7 @@ deployments:
   owners:
   - netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
   active_owner: netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
-  content_hash: sha256:48d8766f47b1831682f4701ab323855bbc04e6689feda7eb2f8892a47a37cdcf
+  content_hash: sha256:6eb806bfe16d08fc0978d7df23422579a38c27829cb089666bad7ff46b1c2051
 - kind: project-relative
   target: codex
   value: .agents/skills/qubership-templates-guide
@@ -1500,6 +1970,186 @@ deployments:
   - netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
   active_owner: netcracker/qubership-workflow-hub/agent-packages/qubership-workflow-hub-usage
   content_hash: sha256:f0b1e9aa4def06f87e0bb8fff6ef23cdcfbd0565891cd64b274460e8029034dc
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:c1a83e3a8aecf3c58b62da276236a578389fbad877693374aa7466f875d6a726
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/go/testify.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:6169ed2c687b2bc67a3e99856b85e6614d6f3592fa99eac97f89c1c7bfe3132a
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/go/testing.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:b7e332e31b7f510ac9708e5f9a3eb7d926aa2020f113f15412675732a1ed2151
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/java/archunit.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:8b22a316dc3fee26ed7705b27a795799dbf166f5e19095e2711f006985df411b
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/java/assertj.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:60bf464539ba15ae47c75a94514c7f5bc5915fb797cc68cfacb75967ab7e6da3
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/java/hamcrest.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:fbb9104ae1b019e3b97233b8850a5fed4b9078e994e21dc34d22a72c61d05a90
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/java/jetcheck.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:0f56bbbc0ef51bc1380ffc5ef165d0debba328fc32f5135cbb01662bf0a4d5b2
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/java/junit4-assert.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:1319491843e3e459be6ffae28c118555cea606e41a7a1cba53c7c373b18f6e5a
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/java/junit4.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:9627a9d5cbc8149f5086203ad9f50a6d2c313f3d02873d30b324b7a5db301877
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/java/junit5-assertions.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:b55729f486fbaea1dc8911b9d55fff1d681061a37a83b74fdbeef525542f87e5
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/java/junit5.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:d6925721bd033d05d3891a12d6d482ab91c2ab16ef3de0d02fe0fc834cf3bc26
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/java/mockito.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:dea1ed1247e2ae798c7ff839471e192294f582be33283a27f94c9695a392bec2
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/java/truth.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:bd6b6a9470acc710f05a09408de1d4f633ec241ca28c7db688e212a914d2605a
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/javascript/jest.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:21cfe35a8f52a726ecfdb0735a8478b566a1d6667f0671e5114b2d052000224b
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/javascript/node-test.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:75e537dbb9100cd7d9b385bd9a743b00c4e092dac78211949220da9281d0c872
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/javascript/vitest.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:e7ff8097d7f7999829d7ee43c4e58fb3947653b719302c17ea7ce4806970d367
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/mutation-tools.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:959663892db206bf40c652e42e4a4ee334a727d084f9fb427587369fb6ee2940
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/python/pytest.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:a8e9553359e9b42faabb8e46119aa36f0692006c67d19a077e0fce290c05458a
+- kind: project-relative
+  target: codex
+  value: .agents/skills/test-authoring/references/rust/libtest.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/test-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/test-authoring
+  content_hash: sha256:77c7634e36a6d24b975180a1003cfd1d39277420ad3a24b4cb24fc36b46119e9
 - kind: project-relative
   target: codex
   value: .agents/skills/update-project-documentation

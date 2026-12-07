@@ -46,7 +46,7 @@ services:
       - KEYSTORE_PASSWORD_NIFI_REG=${KEYSTORE_PASSWORD_NIFI_REG}
       - TRUSTSTORE_PASSWORD=${TRUSTSTORE_PASSWORD}
   qubership-nifi:
-    image: ghcr.io/netcracker/qubership-nifi:latest@sha256:e3698b7dc46ddf3998483bceaeed81de49b72afb3da7015dd20a2052c8e93175
+    image: ghcr.io/netcracker/qubership-nifi:latest@sha256:521dd8908bddabbd42f9a70750bd9e82ff0c5618dfc7a72eb9cc12bc21393aaf
     container_name: qubership-nifi
     hostname: nifi
     depends_on:
@@ -91,7 +91,7 @@ services:
       start_period: 15s
     restart: unless-stopped
   qubership-nifi-registry:
-    image: ghcr.io/netcracker/qubership-nifi-registry:latest@sha256:6d240ad9839c40f87918791ba25b7704dc53a7ba712fef4fecdced9d980085fb
+    image: ghcr.io/netcracker/qubership-nifi-registry:latest@sha256:917f8ef72db251df91039d3b4f567d4732a9e9f453b56d6a5756cbc23fc375b3
     container_name: qubership-nifi-registry
     depends_on:
       qubership-nifi-toolkit:
