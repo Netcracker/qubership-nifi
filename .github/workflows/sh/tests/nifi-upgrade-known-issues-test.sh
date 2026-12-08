@@ -245,6 +245,7 @@ test_an_answer_without_a_code_block_is_accepted() {
     run_analysis
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq 1 "$(run_count)" "number of agent runs"
+    assert_file_missing "$DATA_DIR/classification-2.13.0.json.parse-error.txt"
 }
 
 # The text is longer than a pipe buffer, so a reader that stops early would fail the command that writes it.
@@ -269,13 +270,59 @@ test_an_invalid_verdict_fails_after_one_run_without_a_summary() {
     assert_contains "$(cat upgrade-temp-data/agent-signature.md)" "model-a in=2k" "signature"
 }
 
-test_an_answer_that_is_not_json_fails_after_one_run() {
+test_malformed_json_fails_with_a_parser_diagnostic() {
+    local classification="$DATA_DIR/classification-2.13.0.json"
     search_result NIFI-1
     answer "I cannot do this."
     run_analysis
-    assert_eq 2 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq 1 "$(run_count)" "number of agent runs"
     assert_contains "$OUTPUT" "isn't valid JSON" "output"
+    assert_contains "$OUTPUT" "$classification.parse-error.txt" "output"
+    assert_contains "$(cat "$classification.parse-error.txt")" "line 1, column" "parser diagnostic"
+    assert_eq "I cannot do this." "$(cat "$classification")" "saved classification"
+    assert_contains "$(cat "$DATA_DIR/known-issues-2.13.0.md")" "$classification.parse-error.txt" "report"
+    assert_file_missing "$DATA_DIR/known-issues-summary-2.13.0.md"
+}
+
+test_a_json_object_fails_with_its_top_level_type() {
+    search_result NIFI-1
+    answer '{"issues":[]}'
+    run_analysis
+    assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq 1 "$(run_count)" "number of agent runs"
+    assert_contains "$OUTPUT" "must contain exactly one top-level JSON array. Found top-level types [object]." "output"
+    assert_file_missing "$DATA_DIR/known-issues-summary-2.13.0.md"
+}
+
+test_multiple_arrays_fail_with_both_top_level_types() {
+    search_result NIFI-1
+    answer $'[]\n[]'
+    run_analysis
+    assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq 1 "$(run_count)" "number of agent runs"
+    assert_contains "$OUTPUT" "must contain exactly one top-level JSON array. Found top-level types [array, array]." "output"
+    assert_file_missing "$DATA_DIR/known-issues-summary-2.13.0.md"
+}
+
+test_an_empty_answer_fails_with_no_top_level_values() {
+    search_result NIFI-1
+    answer ""
+    run_analysis
+    assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq 1 "$(run_count)" "number of agent runs"
+    assert_contains "$OUTPUT" "must contain exactly one top-level JSON array. Found no JSON values." "output"
+    assert_file_missing "$DATA_DIR/known-issues-summary-2.13.0.md"
+}
+
+test_an_empty_array_fails_with_the_unclassified_issue_key() {
+    search_result NIFI-1
+    answer '[]'
+    run_analysis
+    assert_eq 2 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq 1 "$(run_count)" "number of agent runs"
+    assert_contains "$OUTPUT" "NIFI-1: not classified" "output"
+    assert_file_missing "$DATA_DIR/known-issues-summary-2.13.0.md"
 }
 
 test_a_tool_call_fails_the_analysis() {

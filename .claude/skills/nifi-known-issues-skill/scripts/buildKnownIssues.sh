@@ -6,8 +6,8 @@
 # Also writes the summary for the pull request comment to known-issues-summary-<version>.md in the same directory. It
 # holds only counts, issue keys, verdicts, and keywords, because the impact lines and the Jira fields are untrusted.
 # The issue keys are plain text, without links to Jira.
-# Exits with 2 when the classification has problems, so that the caller can ask the agent again, and with another
-# non-zero status on any other error.
+# Exits with 2 when the classification array is incomplete or contains invalid entries, so that the caller can ask
+# the agent again. Other errors exit with a different non-zero status.
 set -Eeuo pipefail
 if [[ $# -ne 1 ]]; then
     echo "Usage: $0 <target_nifi_version>"
@@ -18,10 +18,11 @@ TARGET="$1"
 DIR="upgrade-temp-data/known-issues"
 ISSUES_FILE="${DIR}/jira-issues-${TARGET}.json"
 CLASSIFICATION_FILE="${DIR}/classification-${TARGET}.json"
+PARSE_ERROR_FILE="${CLASSIFICATION_FILE}.parse-error.txt"
 REPORT_FILE="${DIR}/known-issues-${TARGET}.md"
 SUMMARY_FILE="${DIR}/known-issues-summary-${TARGET}.md"
-# A report or a summary left by an earlier run must not pass for the result of this one.
-rm -f "$REPORT_FILE" "$SUMMARY_FILE"
+# Clear reports and parser diagnostics left by an earlier run.
+rm -f "$REPORT_FILE" "$SUMMARY_FILE" "$PARSE_ERROR_FILE"
 SEARCH_URL="https://issues.apache.org/jira/rest/api/2/search"
 # Prints the error message $1, writes it to the known-issues report in place of the issue table, and exits with the
 # status $2, 1 by default.
@@ -53,13 +54,17 @@ fi
 if [[ ! -f "$CLASSIFICATION_FILE" ]]; then
     fail "Error: '${CLASSIFICATION_FILE}' not found."
 fi
-if ! jq empty "$CLASSIFICATION_FILE" > /dev/null 2>&1; then
-    fail "Error: '${CLASSIFICATION_FILE}' isn't valid JSON." 2
+# Keep the parser's output in a separate file because it reads untrusted text.
+if ! JSON_SHAPE=$(jq -js 'map(type)
+    | if . == ["array"] then empty
+      elif length == 0 then "no JSON values"
+      else "top-level types [\(join(", "))]"
+      end' "$CLASSIFICATION_FILE" 2>"$PARSE_ERROR_FILE"); then
+    fail "Error: '${CLASSIFICATION_FILE}' isn't valid JSON. See '${PARSE_ERROR_FILE}' for the jq diagnostic."
 fi
-# The file must hold exactly one JSON value, an array: a second value after it would be read as another
-# classification.
-if ! jq -es 'length == 1 and (.[0] | type == "array")' "$CLASSIFICATION_FILE" > /dev/null 2>&1; then
-    fail "Error: '${CLASSIFICATION_FILE}' must contain exactly one top-level JSON array." 2
+rm -f "$PARSE_ERROR_FILE"
+if [[ -n "$JSON_SHAPE" ]]; then
+    fail "Error: '${CLASSIFICATION_FILE}' must contain exactly one top-level JSON array. Found ${JSON_SHAPE}."
 fi
 
 # The classification comes from an agent that read untrusted issue text. Accept only the fixed values, and report
