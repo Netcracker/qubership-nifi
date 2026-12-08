@@ -15,12 +15,14 @@ x-nifi-healthcheck: &nifi-healthcheck
 services:
   nifi-toolkit:
     image: apache/nifi-toolkit:1.28.1@sha256:7a43836dcc7ac37c5243dd11792da3aaff1b28a1c0e06b41c23cb16118c42652
+    group_add:
+      - "${AUTOTEST_GID}"
     container_name: nifi-toolkit
     entrypoint: /bin/bash
     command: /tmp/tls-scripts/nifi-gen-certs.sh
     volumes:
       - tls-cert:/tmp/tls-certs
-      - tls-scripts:/tmp/tls-scripts
+      - tls-scripts:/tmp/tls-scripts:ro
     environment:
       - KEYSTORE_PASSWORD_NIFI=${KEYSTORE_PASSWORD_NIFI}
       - KEYSTORE_PASSWORD_NIFI_REG=${KEYSTORE_PASSWORD_NIFI_REG}
@@ -28,11 +30,15 @@ services:
       - IS_CLUSTER=true
   zookeeper:
     image: zookeeper:3.9.7@sha256:3b6f2194309c5db3314a1c3a27ac6698b3e1145679983782a9402510b8789086
+    # Start as ZooKeeper so the entrypoint keeps the supplemental group.
+    user: "1000:1000"
+    group_add:
+      - "${AUTOTEST_GID}"
     ports:
       - 127.0.0.1:2181:2181
       - 127.0.0.1:2182:2182
     volumes:
-      - tls-cert:/opt/zookeeper/ssl
+      - zk-tls:/opt/zookeeper/ssl:ro
       - zk-configuration:/conf
     hostname: zookeeper
     environment:
@@ -47,6 +53,8 @@ services:
       retries: 12
   qubership-nifi-0:
     image: local-nifi:test
+    group_add:
+      - "${AUTOTEST_GID}"
     depends_on:
       nifi-toolkit:
         condition: service_completed_successfully
@@ -65,9 +73,8 @@ services:
       - /tmp
     volumes:
       - nifi-conf0:/opt/nifi/nifi-current/persistent_conf
-      - tls-cert-nifi-0:/tmp/tls-certs-0
-      - tls-cert-ca:/tmp/cert
-      - tls-cert-zk:/tmp/cert-zk
+      - tls-cert-nifi-0:/tmp/tls-certs-0:ro
+      - tls-cert-ca:/tmp/cert:ro
       - /opt/nifi/nifi-current/conf
       - /opt/nifi/nifi-current/logs
       - /opt/nifi/nifi-current/run
@@ -111,6 +118,8 @@ services:
     restart: unless-stopped
   qubership-nifi-1:
     image: local-nifi:test
+    group_add:
+      - "${AUTOTEST_GID}"
     depends_on:
       nifi-toolkit:
         condition: service_completed_successfully
@@ -129,9 +138,8 @@ services:
       - /tmp
     volumes:
       - nifi-conf1:/opt/nifi/nifi-current/persistent_conf
-      - tls-cert-nifi-1:/tmp/tls-certs-1
-      - tls-cert-ca:/tmp/cert
-      - tls-cert-zk:/tmp/cert-zk
+      - tls-cert-nifi-1:/tmp/tls-certs-1:ro
+      - tls-cert-ca:/tmp/cert:ro
       - /opt/nifi/nifi-current/conf
       - /opt/nifi/nifi-current/logs
       - /opt/nifi/nifi-current/run
@@ -175,6 +183,8 @@ services:
     restart: unless-stopped
   qubership-nifi-2:
     image: local-nifi:test
+    group_add:
+      - "${AUTOTEST_GID}"
     depends_on:
       nifi-toolkit:
         condition: service_completed_successfully
@@ -193,9 +203,8 @@ services:
       - /tmp
     volumes:
       - nifi-conf2:/opt/nifi/nifi-current/persistent_conf
-      - tls-cert-nifi-2:/tmp/tls-certs-2
-      - tls-cert-ca:/tmp/cert
-      - tls-cert-zk:/tmp/cert-zk
+      - tls-cert-nifi-2:/tmp/tls-certs-2:ro
+      - tls-cert-ca:/tmp/cert:ro
       - /opt/nifi/nifi-current/conf
       - /opt/nifi/nifi-current/logs
       - /opt/nifi/nifi-current/run
@@ -239,6 +248,8 @@ services:
     restart: unless-stopped
   nifi-registry:
     image: ghcr.io/netcracker/qubership-nifi-registry:latest
+    group_add:
+      - "${AUTOTEST_GID}"
     depends_on:
       nifi-toolkit:
         condition: service_completed_successfully
@@ -247,8 +258,8 @@ services:
       postgresql:
         condition: service_healthy
     volumes:
-      - tls-cert-reg:/tmp/tls-certs
-      - tls-cert-ca:/tmp/cert
+      - tls-cert-reg:/tmp/tls-certs:ro
+      - tls-cert-ca:/tmp/cert:ro
     ports:
       - 127.0.0.1:18080:18080
     environment:
@@ -293,6 +304,8 @@ services:
       retries: 12
   keycloak:
     image: keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    group_add:
+      - "${AUTOTEST_GID}"
     hostname: keycloak
     restart: on-failure:3
     depends_on:
@@ -300,7 +313,7 @@ services:
         condition: service_healthy
     volumes:
       - keycloak-init:/opt/keycloak/data/import
-      - tls-cert:/tmp/tls-certs
+      - $BASE_DIR/temp-vol/keycloak-tls/keycloak-server.p12:/tmp/tls-certs/keycloak-server.p12:ro
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
@@ -383,12 +396,12 @@ volumes:
       o: bind
       type: none
       device: $BASE_DIR/temp-vol/tls-cert/qubership-nifi-2/
-  tls-cert-zk:
+  zk-tls:
     driver: local
     driver_opts:
       o: bind
       type: none
-      device: $BASE_DIR/temp-vol/tls-cert/
+      device: $BASE_DIR/temp-vol/zk-tls/
   tls-cert-reg:
     driver: local
     driver_opts:
