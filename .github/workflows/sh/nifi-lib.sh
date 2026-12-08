@@ -221,8 +221,10 @@ prepare_sens_key() {
     export NIFI_SENSITIVE_KEY
     echo "$NIFI_SENSITIVE_KEY" >./nifi-sens-key.tmp
     #copy sensitive key to local directory for testing:
-    install -d -m 0750 ./nifi-sens-key
-    install -m 0640 ./nifi-sens-key.tmp ./nifi-sens-key/key
+    local runnerGroup
+    runnerGroup=$(id -g)
+    install -d -g "$runnerGroup" -m 2750 ./nifi-sens-key
+    install -g "$runnerGroup" -m 0640 ./nifi-sens-key.tmp ./nifi-sens-key/key
 }
 
 prepare_results_dir() {
@@ -278,8 +280,11 @@ generate_tls_passwords() {
     export KEYCLOAK_TLS_PASS
     export ZK_TLS_PASS
     #copy ZK_TLS_PASS to local directory for testing:
-    install -d -m 0750 ./nifi-zk-tls-pass
+    local runnerGroup
+    runnerGroup=$(id -g)
+    install -d -g "$runnerGroup" -m 2750 ./nifi-zk-tls-pass
     (umask 027; printf '%s\n' "$ZK_TLS_PASS" >./nifi-zk-tls-pass/client-keystore-password)
+    chgrp "$runnerGroup" ./nifi-zk-tls-pass/client-keystore-password
     chmod 0640 ./nifi-zk-tls-pass/client-keystore-password
 }
 
@@ -321,18 +326,6 @@ create_global_vars_file() {
         '(.values[] | select(.key == "global.db.pass") | .value) = $pass | (.values[] | select(.key == "global.redis.pass") | .value) = $redisPass' \
         "${gitDir}/.github/collections/Global_Vars.postman_globals.json" >"$tmp" &&
         mv "$tmp" "${gitDir}/.github/collections/Global_Vars.postman_globals.json"
-}
-
-install_test_volume_files() {
-    if (( EUID == 0 )); then
-        install "$@"
-    elif [[ "${GITHUB_ACTIONS:-}" == true ]]; then
-        sudo install "$@"
-    else
-        local toolkitImage=apache/nifi-toolkit:1.28.1@sha256:7a43836dcc7ac37c5243dd11792da3aaff1b28a1c0e06b41c23cb16118c42652
-        docker run --rm --user 0:0 --workdir /volumes --entrypoint install \
-            --mount "type=bind,source=$PWD/temp-vol,target=/volumes" "$toolkitImage" "${@#./temp-vol/}"
-    fi
 }
 
 generate_add_nifi_certs() (
@@ -425,7 +418,7 @@ generate_zookeeper_certs() (
     keytool -importcert -keystore "$workDir/zk-client-nifi-2.p12" -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
         -file "$workDir/zk-ca.cer" -alias zk-ca-cer -noprompt
     install -m 0644 "$workDir/zk-ca.cer" ./temp-vol/tls-cert/ca/
-    install_test_volume_files -o 1000 -g 1000 -m 0600 "$workDir/zookeeper-server.p12" \
+    install -m 0640 "$workDir/zookeeper-server.p12" \
         "$workDir/zookeeper-quorum.p12" "$workDir/zookeeper-truststore.p12" ./temp-vol/zk-tls/
     install -m 0640 "$workDir/zk-client-nifi-"*.p12 ./temp-vol/zk-clients/
 )
@@ -440,17 +433,8 @@ prepare_zookeeper_configuration() (
     if [ -f "$workDir/client.cfg" ]; then
         sed -i -E "s/^(zookeeper\.ssl\.(keyStore|trustStore)\.password)=.*/\1=$ZK_TLS_PASS/" "$workDir/client.cfg"
     fi
-    install_test_volume_files -d -o 1000 -g 1000 -m 0700 ./temp-vol/zk-conf
-    install_test_volume_files -o 1000 -g 1000 -m 0600 "$workDir"/*.* ./temp-vol/zk-conf/
-)
-
-install_test_python_extensions() (
-    local workDir
-    workDir=$(mktemp -d ./temp-vol/.python-extensions.XXXXXX)
-    trap 'rm -rf -- "$workDir"' EXIT
-    cp .github/configuration/python-extensions/*.py "$workDir/"
-    install_test_volume_files -d -o 10001 -g 0 -m 0750 ./temp-vol/nifi/per-conf/python_extensions
-    install_test_volume_files -o 10001 -g 0 -m 0640 "$workDir"/*.py ./temp-vol/nifi/per-conf/python_extensions/
+    install -d -m 2770 ./temp-vol/zk-conf
+    install -m 0660 "$workDir"/*.* ./temp-vol/zk-conf/
 )
 
 setup_env_before_tests() {
@@ -468,13 +452,11 @@ setup_env_before_tests() {
     if [[ "$runMode" == "oidc"* ]]; then
         create_global_vars_file
     fi
-    install -d -m 0700 ./temp-vol
+    # Setgid keeps the runner's group on files created by containers in the shared directories.
+    install -d -g "$(id -g)" -m 2700 ./temp-vol
+    install -d -m 2750 ./temp-vol/tls-cert
     install -d -m 0755 ./temp-vol/tls-cert/ca
-    # The toolkit runs as UID 1000. The runner and TLS consumers read its exports through the runner's group.
-    local runnerGroup
-    runnerGroup=$(id -g)
-    install_test_volume_files -d -o 1000 -g "$runnerGroup" -m 2750 ./temp-vol/tls-cert \
-        ./temp-vol/tls-cert/{nifi,nifi-registry,pwd,newman,newman/nifi}
+    install -d -m 2770 ./temp-vol/tls-cert/{nifi,nifi-registry,pwd,newman,newman/nifi}
 
     if [[ "$runMode" == "oidc"* || "$runMode" == "cluster"* ]]; then
         install -d -m 0700 ./temp-vol/pg-db
@@ -482,22 +464,20 @@ setup_env_before_tests() {
         generate_add_nifi_certs
     fi
     if [[ "$runMode" == "cluster"* ]]; then
-        install_test_volume_files -d -o 1000 -g "$runnerGroup" -m 2750 ./temp-vol/tls-cert/qubership-nifi-{0,1,2}
-        install_test_volume_files -d -o 10001 -g 0 -m 0750 ./temp-vol/nifi-{0,1,2}/per-conf
+        install -d -m 2770 ./temp-vol/tls-cert/qubership-nifi-{0,1,2} ./temp-vol/nifi-{0,1,2}/per-conf
         if [[ "$runMode" == "cluster-statefulset"* ]]; then
             local zkConfigDir=".github/configuration/zookeeper"
             if [[ "$runMode" == "cluster-statefulset-acl" ]]; then
                 zkConfigDir+="-acl"
             fi
             prepare_zookeeper_configuration "$zkConfigDir"
-            install_test_volume_files -d -o 1000 -g 1000 -m 0700 ./temp-vol/zk-tls
+            install -d -m 2750 ./temp-vol/zk-tls
             install -d -m 0750 ./temp-vol/zk-clients
             generate_zookeeper_certs
         fi
     else
-        install_test_volume_files -d -o "$(id -u)" -g "$runnerGroup" -m 0755 \
-            ./temp-vol/nifi ./temp-vol/nifi/extensions
-        install_test_volume_files -d -o 10001 -g 0 -m 0750 ./temp-vol/nifi/per-conf
+        install -d -m 0755 ./temp-vol/nifi ./temp-vol/nifi/extensions
+        install -d -m 2770 ./temp-vol/nifi/per-conf
         if [ "$copyTestNARs" == "true" ]; then
             if find qubership-test-bundle/qubership-nifi-test-nar/target -maxdepth 1 \
             -type f -name 'qubership-nifi-test-nar-*.nar' -print -quit | grep -q .; then
@@ -508,7 +488,8 @@ setup_env_before_tests() {
                 echo "Test NARs not found, skipping copy to extensions directory"
             fi
             echo "Copying test Python processors to python_extensions directory"
-            install_test_python_extensions
+            install -d -m 2770 ./temp-vol/nifi/per-conf/python_extensions
+            install -m 0640 .github/configuration/python-extensions/*.py ./temp-vol/nifi/per-conf/python_extensions/
         else
             echo "Test NARs copying to extensions directory is disabled. copyTestNARs = $copyTestNARs"
         fi

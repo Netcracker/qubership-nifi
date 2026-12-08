@@ -15,6 +15,8 @@ x-nifi-healthcheck: &nifi-healthcheck
 services:
   nifi-toolkit:
     image: apache/nifi-toolkit:1.28.1@sha256:7a43836dcc7ac37c5243dd11792da3aaff1b28a1c0e06b41c23cb16118c42652
+    group_add:
+      - "${AUTOTEST_GID}"
     container_name: nifi-toolkit
     entrypoint: /bin/bash
     command: /tmp/tls-scripts/nifi-gen-certs.sh
@@ -28,6 +30,10 @@ services:
       - IS_CLUSTER=true
   zookeeper:
     image: zookeeper:3.9.7@sha256:23f7fe549a6be53e39f9bf90cfa82542b4c7df8e8a19374ce4f3625cd11fa86b
+    # Start as ZooKeeper so the entrypoint keeps the supplemental group.
+    user: "1000:1000"
+    group_add:
+      - "${AUTOTEST_GID}"
     ports:
       - 127.0.0.1:2182:2182
     volumes:
