@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Drives the merge request pipeline shipped in flow-diff-ci-cd-pipeline/.gitlab-ci.yml against the
-# GitLab instance started by .github/docker/flow-diff-gitlab/docker-compose.yaml.
+# GitLab instance started by .github/docker-misc/flow-diff-gitlab/docker-compose.yaml.
 #
 # Sourced by .github/workflows/flow-diff-pipeline-test.yml, one scenario function per workflow step.
 # Every function returns non-zero on failure and prints both operands of a failed comparison, so the

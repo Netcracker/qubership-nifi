@@ -29,7 +29,7 @@ services:
       - TRUSTSTORE_PASSWORD=${TRUSTSTORE_PASSWORD}
       - IS_CLUSTER=true
   zookeeper:
-    image: zookeeper:3.9.7@sha256:23f7fe549a6be53e39f9bf90cfa82542b4c7df8e8a19374ce4f3625cd11fa86b
+    image: zookeeper:3.9.7@sha256:3b6f2194309c5db3314a1c3a27ac6698b3e1145679983782a9402510b8789086
     # Start as ZooKeeper so the entrypoint keeps the supplemental group.
     user: "1000:1000"
     group_add:
@@ -51,7 +51,7 @@ services:
       timeout: 5s
       retries: 12
   zookeeper-initial-config:
-    image: zookeeper:3.9.7@sha256:23f7fe549a6be53e39f9bf90cfa82542b4c7df8e8a19374ce4f3625cd11fa86b
+    image: zookeeper:3.9.7@sha256:3b6f2194309c5db3314a1c3a27ac6698b3e1145679983782a9402510b8789086
     depends_on:
       zookeeper:
         condition: service_healthy

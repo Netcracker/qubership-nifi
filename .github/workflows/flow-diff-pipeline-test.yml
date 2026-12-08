@@ -27,7 +27,7 @@ on:
       - 'pom.xml'
       - '.github/workflows/flow-diff-pipeline-test.yml'
       - '.github/workflows/sh/flow-diff-gitlab-lib.sh'
-      - '.github/docker/flow-diff-gitlab/**'
+      - '.github/docker-misc/flow-diff-gitlab/**'
       - '.github/configuration/flow-diff-gitlab/**'
   pull_request: null
   workflow_dispatch: null
@@ -42,7 +42,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLOW_DIFF_COMPOSE_FILE: .github/docker/flow-diff-gitlab/docker-compose.yaml
+  FLOW_DIFF_COMPOSE_FILE: .github/docker-misc/flow-diff-gitlab/docker-compose.yaml
 
 jobs:
   # The path list lives here rather than under on.pull_request, so that the workflow always starts and the
@@ -71,7 +71,7 @@ jobs:
               - 'pom.xml'
               - '.github/workflows/flow-diff-pipeline-test.yml'
               - '.github/workflows/sh/flow-diff-gitlab-lib.sh'
-              - '.github/docker/flow-diff-gitlab/**'
+              - '.github/docker-misc/flow-diff-gitlab/**'
               - '.github/configuration/flow-diff-gitlab/**'
 
   flow-diff-pipeline-test:
