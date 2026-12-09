@@ -29,7 +29,7 @@ services:
       - TRUSTSTORE_PASSWORD=${TRUSTSTORE_PASSWORD}
       - IS_CLUSTER=true
   zookeeper:
-    image: zookeeper:3.9.7@sha256:3b6f2194309c5db3314a1c3a27ac6698b3e1145679983782a9402510b8789086
+    image: zookeeper:3.10.0@sha256:43d5d54d5298aa5a3cc045395c0018cfe7f889492f7483db6f350f3297ff11b7
     ports:
       - 127.0.0.1:2181:2181
     hostname: zookeeper
