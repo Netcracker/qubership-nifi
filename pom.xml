@@ -66,13 +66,13 @@
         <jacoco.version>0.8.16</jacoco.version>
         <resources.version>3.1.0</resources.version>
         <testcontainers.version>2.0.5</testcontainers.version>
-        <flatten-maven-plugin.version>1.10.0</flatten-maven-plugin.version>
+        <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
         <logback.version>1.6.8</logback.version>
         <hikari.cp.version>5.1.0</hikari.cp.version>
         <okhttp.mockwebserver.version>5.5.1</okhttp.mockwebserver.version>
         <junit.jupiter.version>6.1.3</junit.jupiter.version>
-        <mockito.version>5.24.0</mockito.version>
-        <awaitility.version>4.3.0</awaitility.version>
+        <mockito.version>5.25.0</mockito.version>
+        <awaitility.version>4.4.0</awaitility.version>
         <json.smart.version>2.6.1</json.smart.version>
         <com-google-guava.version>33.7.2-jre</com-google-guava.version>
         <h2.version>2.5.252</h2.version>
@@ -360,12 +360,12 @@
                     <dependency>
                         <groupId>net.sourceforge.pmd</groupId>
                         <artifactId>pmd-java</artifactId>
-                        <version>7.29.0</version>
+                        <version>7.30.0</version>
                     </dependency>
                     <dependency>
                         <groupId>net.sourceforge.pmd</groupId>
                         <artifactId>pmd-core</artifactId>
-                        <version>7.29.0</version>
+                        <version>7.30.0</version>
                     </dependency>
                 </dependencies>
             </plugin>
