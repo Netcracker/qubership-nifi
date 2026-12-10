@@ -11,7 +11,7 @@ services:
       - source: postgres-init
         target: /docker-entrypoint-initdb.d/10-linter.sql
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "apihub", "-d", "api_linter"]
       interval: 2s
