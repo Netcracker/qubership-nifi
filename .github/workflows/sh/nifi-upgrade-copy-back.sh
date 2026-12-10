@@ -1,8 +1,7 @@
 #!/bin/bash
-# Copies the copy of the repository that the agent changed back to the workspace, without .git, and gives the files
-# to the runner user. Fails and copies nothing when the copy contains a symlink outside .git: such a link could point
-# at a file of the runner user, which upload-artifact would then read and publish, and the patch may not contain
-# symlinks anyway.
+# Copies the agent's changes back to the workspace and gives the files to the runner user.
+# Excludes .git and the root .opencode directory from the copy and the symlink check.
+# Logs the paths of other symlinks after checking them for workflow secrets.
 #
 # rsync skips symlinks, devices, and special files, such as FIFOs and sockets. The upgrade needs none of them, and
 # skipping symlinks also covers one that appears after the check. The options follow -a, which turns all three on.
@@ -22,14 +21,33 @@ AGENT_HOME="${AGENT_HOME:-/home/$AGENT_USER}"
 WORKSPACE="${GITHUB_WORKSPACE:-$PWD}"
 
 main() {
-    local links
+    local source="$AGENT_HOME/repo" source_pattern links path
 
-    links=$(sudo find "$AGENT_HOME/repo" -path '*/.git' -prune -o -type l -print)
-    if [ -n "$links" ]; then
-        echo "::error::The agent's working copy contains symbolic links. Copying was aborted."
-        exit 1
+    # find treats -path as a glob, so escape metacharacters in the literal source path.
+    # shellcheck disable=SC2001 # Bash needs version 5.2 to reuse the matched character with &.
+    source_pattern=$(sed 's/[][\\*?]/\\&/g' <<<"$source")
+    if ! links=$(sudo find "$source" \( -path '*/.git' -o -path "$source_pattern/.opencode" \) -prune \
+        -o -type l -print 2>/dev/null); then
+        echo "::error::Cannot list symbolic links in the agent's working copy."
+        return 1
     fi
-    sudo rsync -a --no-links --no-specials --no-devices --delete --exclude=.git "$AGENT_HOME/repo/" "$WORKSPACE/"
+    if [ -n "$links" ]; then
+        if bash "$(dirname "${BASH_SOURCE[0]}")/nifi-upgrade-check-secret.sh" --check-link-paths <<<"$links"; then
+            while IFS= read -r path; do
+                printf 'Skipping symbolic link %q\n' "$path"
+            done <<<"$links"
+        else
+            echo "::warning::Symbolic links will be skipped. Their paths did not pass the secret check."
+        fi
+    fi
+    # rsync can print the paths it skips, so keep its output out of the log.
+    local rsync_status=0
+    sudo rsync -a --no-links --no-specials --no-devices --delete --exclude=.git --exclude='/.opencode' "$source/" "$WORKSPACE/" \
+        >/dev/null 2>&1 || rsync_status=$?
+    if [ "$rsync_status" -ne 0 ]; then
+        echo "::error::rsync failed with exit status $rsync_status."
+        return "$rsync_status"
+    fi
     sudo chown -R "$(id -u):$(id -g)" "$WORKSPACE"
 }
 

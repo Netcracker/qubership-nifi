@@ -105,6 +105,10 @@ nothing to report, except "Tasks for the reviewer", which says "None" when it is
 EOF
     )
 
+    printf 'Refreshing the OpenCode model catalog.\n'
+    timeout -k 5s 30s opencode models openai --refresh </dev/null >/dev/null \
+        || printf 'OpenCode model catalog refresh failed with exit status %s.\n' "$?"
+
     RUN_STATUS=0
     opencode run --auto --variant medium "$PROMPT" || RUN_STATUS=$?
 

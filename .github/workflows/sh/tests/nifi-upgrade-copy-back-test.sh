@@ -25,13 +25,14 @@ fi
 # Sets up a workspace and the copy of the agent, each with a .git directory, and a file that the agent changed, one it
 # added, and one it deleted.
 setup_copies() {
-    mkdir -p workspace/.git workspace/docs agent-home/repo/.git agent-home/repo/docs
+    AGENT_HOME_DIR="$TEST_DIR/${1:-agent-home}"
+    mkdir -p workspace/.git workspace/docs "$AGENT_HOME_DIR/repo/.git" "$AGENT_HOME_DIR/repo/docs"
     echo "[core]" >workspace/.git/config
     echo "one" >workspace/docs/changed.txt
     echo "old" >workspace/docs/deleted.txt
-    printf '[core]\n\thooksPath = /tmp/hooks\n' >agent-home/repo/.git/config
-    echo "two" >agent-home/repo/docs/changed.txt
-    echo "new" >agent-home/repo/docs/added.txt
+    printf '[core]\n\thooksPath = /tmp/hooks\n' >"$AGENT_HOME_DIR/repo/.git/config"
+    echo "two" >"$AGENT_HOME_DIR/repo/docs/changed.txt"
+    echo "new" >"$AGENT_HOME_DIR/repo/docs/added.txt"
     # rsync -a skips a file whose size and modification time match, and changed.txt keeps its size. On the runner the
     # workspace files are older than the edits of the agent, so they are dated back here too.
     touch -t 200001010000 workspace/docs/changed.txt workspace/docs/deleted.txt
@@ -46,7 +47,7 @@ EOF
 }
 
 run_copy_back() {
-    run env AGENT_HOME="$TEST_DIR/agent-home" GITHUB_WORKSPACE="$TEST_DIR/workspace" \
+    run env AGENT_HOME="$AGENT_HOME_DIR" GITHUB_WORKSPACE="$TEST_DIR/workspace" \
         bash "$SH_DIR/nifi-upgrade-copy-back.sh"
 }
 
@@ -73,14 +74,72 @@ test_the_git_directory_of_the_workspace_is_kept() {
     assert_eq "[core]" "$(cat workspace/.git/config)" "workspace .git/config"
 }
 
-test_a_symlink_fails_and_nothing_is_copied() {
+check_root_opencode_is_excluded() {
+    setup_copies "$@"
+    local opencode_dir="$AGENT_HOME_DIR/repo/.opencode"
+    mkdir -p workspace/.opencode "$opencode_dir/node_modules/.bin"
+    echo "runner config" >workspace/.opencode/config.json
+    echo "agent config" >"$opencode_dir/config.json"
+    ln -s ../../config.json "$opencode_dir/node_modules/.bin/tool"
+    run_copy_back
+    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
+    assert_not_contains "$OUTPUT" ".opencode/node_modules/.bin/tool" "output for a root .opencode symlink"
+    assert_eq "runner config" "$(cat workspace/.opencode/config.json)" "runner config"
+    assert_file_missing workspace/.opencode/node_modules
+    assert_eq "two" "$(cat workspace/docs/changed.txt)" "changed file"
+}
+
+test_the_root_opencode_directory_is_excluded() {
+    check_root_opencode_is_excluded
+}
+
+test_the_root_opencode_directory_is_excluded_when_agent_home_contains_brackets() {
+    check_root_opencode_is_excluded 'agent[qa]'
+}
+
+test_a_nested_opencode_directory_is_copied() {
+    setup_copies
+    mkdir -p agent-home/repo/docs/.opencode
+    echo "nested config" >agent-home/repo/docs/.opencode/config.json
+    run_copy_back
+    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
+    assert_eq "nested config" "$(cat workspace/docs/.opencode/config.json)" "nested config"
+}
+
+test_a_symlink_in_a_nested_opencode_directory_is_logged_and_skipped() {
+    setup_copies
+    mkdir -p agent-home/repo/docs/.opencode
+    ln -s ../changed.txt agent-home/repo/docs/.opencode/link
+    run_copy_back
+    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
+    assert_contains "$OUTPUT" "agent-home/repo/docs/.opencode/link" "output"
+    assert_file_missing workspace/docs/.opencode/link
+    assert_eq "two" "$(cat workspace/docs/changed.txt)" "changed file"
+}
+
+test_a_symlink_is_logged_and_skipped() {
     setup_copies
     ln -s /etc/passwd agent-home/repo/docs/passwd
     run_copy_back
-    assert_eq 1 "$STATUS" "exit status, output: $OUTPUT"
-    assert_contains "$OUTPUT" "::error::The agent's working copy contains symbolic links. Copying was aborted." "output"
-    assert_not_contains "$OUTPUT" "passwd" "output"
-    assert_eq "one" "$(cat workspace/docs/changed.txt)" "changed file"
+    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
+    assert_contains "$OUTPUT" "agent-home/repo/docs/passwd" "output"
+    assert_eq "two" "$(cat workspace/docs/changed.txt)" "changed file"
+    assert_file_missing workspace/docs/passwd
+}
+
+test_a_secret_in_a_symlink_path_is_not_logged() {
+    local token=sample-token encoded path
+    setup_copies
+    encoded=$(printf '%s' "$token" | od -An -v -tx1 | tr -d ' \n')
+    for path in "$token" "$encoded"; do
+        ln -s /etc/passwd "agent-home/repo/docs/$path"
+    done
+    GITHUB_TOKEN="$token" run_copy_back
+    assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
+    assert_contains "$OUTPUT" "Their paths did not pass the secret check." "output"
+    assert_not_contains "$OUTPUT" "$token" "output"
+    assert_not_contains "$OUTPUT" "$encoded" "output"
+    assert_eq "two" "$(cat workspace/docs/changed.txt)" "changed file"
 }
 
 test_a_symlink_inside_git_is_allowed() {

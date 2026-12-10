@@ -159,6 +159,9 @@ jobs:
       # users, so the scripts in the workspace are still those of the commit of this run.
       - name: Copy the changes of the agent back
         if: ${{ always() && steps.run-agent.outputs.processes-stopped == 'true' }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: bash .github/workflows/sh/nifi-upgrade-copy-back.sh
 
       # Runs before any upload, and even when the agent fails, so that neither secret leaves the job in an

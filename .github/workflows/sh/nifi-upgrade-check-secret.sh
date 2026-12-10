@@ -109,7 +109,27 @@ check_contents() {
     echo "$name is in neither $temp_data_dir nor the changes."
 }
 
+check_link_paths() {
+    local paths name secret patterns pattern
+    paths=$(cat) || return 1
+    for name in OPENAI_API_KEY GITHUB_TOKEN; do
+        secret="${!name:-}"
+        [ -n "$secret" ] || continue
+        patterns=$(print_patterns "$secret") || return 1
+        while IFS= read -r pattern; do
+            if [ -n "$pattern" ] && [[ "$paths" == *"$pattern"* ]]; then
+                return 1
+            fi
+        done <<<"$patterns"
+    done
+}
+
 main() {
+    if [ "${1:-}" = --check-link-paths ]; then
+        check_link_paths
+        return
+    fi
+
     local temp_data_dir="${TEMP_DATA_DIR:-upgrade-temp-data}"
 
     # The changes are staged, so that git grep --cached searches the added files as well as the changed ones.

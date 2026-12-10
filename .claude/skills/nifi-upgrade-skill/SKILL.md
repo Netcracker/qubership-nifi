@@ -108,7 +108,8 @@ grep -rn '<term>' \
 Run the build with the tests, but without the tests that need Docker:
 
 ```bash
-set -o pipefail; mvn clean install --batch-mode --no-transfer-progress -Dgpg.skip=true -DexcludedGroups=DockerBased 2>&1 | grep -E "BUILD|ERROR|FAIL|Tests run" | tail -20
+set -o pipefail
+mvn -q clean install --batch-mode --no-transfer-progress -Dgpg.skip=true -DexcludedGroups=DockerBased 2>&1 | tail -20
 ```
 
 The tests tagged `DockerBased` run in the CI of the pull request. Under "Tasks for the reviewer", say that this run
