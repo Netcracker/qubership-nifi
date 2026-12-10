@@ -1,0 +1,348 @@
+# Upgrades Apache NiFi to a newer version with nifi-upgrade-skill and opens a pull request with the changes. The
+# known-issues job then comments on the pull request with the Jira issues that can affect the upgrade.
+#
+# Secrets:
+# - OPENAI_API_KEY, a repository secret: the OpenAI API key that opencode uses in the update and known-issues jobs.
+#   When the secret is missing or empty, opencode fails.
+# - GITHUB_TOKEN, which GitHub Actions provides: reads GitHub Packages for the Maven build, opens the pull request,
+#   and comments on it. To open the pull request, the repository needs "Allow GitHub Actions to create and approve
+#   pull requests" in Settings > Actions > General.
+# Jira is searched without credentials.
+#
+# Starting a run:
+# - The schedule starts the workflow every Saturday. It picks the newest version that is old enough: 7 days for a
+#   patch version, 14 days for a minor version.
+# - "Run workflow" on the Actions tab starts it by hand. The nifi-version input names the version, and the minimum
+#   age does not apply to it; when the input is empty, the run picks the version as the schedule does.
+#
+# Repeated runs:
+# - The pull request of a version comes from the branch feat/upgrade-nifi-to-<version>. When that branch exists, a
+#   scheduled run skips the version and a manual run fails. To upgrade to the same version again, close the pull
+#   request, delete the branch, and start the workflow by hand.
+# - A re-run keeps the event of the run, so re-running all jobs of a scheduled run skips a version whose branch
+#   already exists.
+# - "Re-run failed jobs" repeats a failed pull-request or known-issues job with the artifacts of the update job.
+#   Those artifacts are kept for 1 day; after that, start the workflow again.
+# - Runs never overlap: a new run waits for the running one, and a newer waiting run cancels an older waiting one.
+name: Apache NiFi Auto Upgrade
+run-name: "Apache NiFi Auto Upgrade (${{ github.event_name }})"
+on:
+  workflow_dispatch:
+    inputs:
+      nifi-version:
+        description: "Target Apache NiFi version"
+        required: false
+        type: string
+  schedule:
+    - cron: "0 4 * * 6" # every Saturday at 04:00 UTC
+
+permissions: {}
+
+concurrency:
+  group: maintenance-${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check for a new Apache NiFi version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      digest: ${{ steps.check.outputs.digest }}
+      branch: ${{ steps.check.outputs.branch }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Find Apache NiFi version to upgrade to
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIN_AGE_DAYS_PATCH: "7"
+          MIN_AGE_DAYS_MINOR: "14"
+          TARGET_VERSION: ${{ inputs.nifi-version }}
+        run: bash .github/workflows/sh/nifi-version-check.sh
+
+  # The agent runs here with a read-only token: the Maven build needs one for GitHub Packages.
+  # The job hands its changes to pull-request as a patch, so the token that can push stays out
+  # of reach of the agent.
+  update:
+    name: Upgrade Apache NiFi with nifi-upgrade-skill
+    needs: check
+    if: ${{ needs.check.outputs.version != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      NIFI_VERSION: ${{ needs.check.outputs.version }}
+      NIFI_DIGEST: ${{ needs.check.outputs.digest }}
+      BRANCH: ${{ needs.check.outputs.branch }}
+      REPORT_FILE: upgrade-temp-data/pr-body.md
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create branch
+        run: git switch -c "$BRANCH"
+
+      # Restores the cache that maven-build.yaml saves, with the dependencies of the unit tests. The job does not save
+      # the cache, so that its own Maven repository, without those dependencies, never takes that key.
+      - name: Cache Maven dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2
+          key: ${{ runner.os }}-maven-build-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: Set up JDK
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
+      # npm ci installs the exact versions and checksums of package-lock.json. The tool cache is outside the runner
+      # home, which the setup step closes to the agent user.
+      - name: Install opencode
+        run: |
+          set -euo pipefail
+          OPENCODE_DIR="$RUNNER_TOOL_CACHE/opencode"
+          mkdir -p "$OPENCODE_DIR"
+          cp .github/opencode/package.json .github/opencode/package-lock.json "$OPENCODE_DIR/"
+          npm ci --prefix "$OPENCODE_DIR" --no-audit --no-fund
+          sudo ln -sf "$OPENCODE_DIR/node_modules/.bin/opencode" /usr/local/bin/opencode
+
+      - name: Prepare reference data with Docker
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/workflows/sh/nifi-upgrade-prepare.sh
+
+      # The known-issues job searches Jira for the names of these components. The upload runs before the agent, so
+      # that the agent cannot change them.
+      - name: Upload component properties of the target version
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nifi-property-export
+          path: upgrade-temp-data/nifi-property-exports/${{ env.NIFI_VERSION }}/
+          if-no-files-found: error
+          retention-days: 1
+
+      # The agent runs as nifi-agent, without sudo rights and outside the docker group.
+      - name: Set up an unprivileged agent user
+        run: bash .github/workflows/sh/nifi-upgrade-setup-agent-user.sh
+
+      - name: Check the isolation of the agent user
+        run: bash .github/workflows/sh/nifi-upgrade-check-isolation.sh
+
+      - name: Run nifi-upgrade-skill
+        id: run-agent
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: bash .github/workflows/sh/nifi-upgrade-run-agent.sh
+
+      # The agent changed only its own copy of the repository, because the setup step closed the runner home to other
+      # users, so the scripts in the workspace are still those of the commit of this run.
+      - name: Copy the changes of the agent back
+        if: ${{ always() && steps.run-agent.outputs.processes-stopped == 'true' }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/workflows/sh/nifi-upgrade-copy-back.sh
+
+      # Runs before any upload, and even when the agent fails, so that neither secret leaves the job in an
+      # artifact or the patch. The agent could have changed the script in the working tree, so it runs as of the
+      # commit of this run.
+      - name: Check that the changes do not contain OPENAI_API_KEY or GITHUB_TOKEN
+        id: secret-check
+        if: ${{ always() && steps.run-agent.outputs.processes-stopped == 'true' }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SCRIPT="$RUNNER_TEMP/nifi-upgrade-check-secret.sh"
+          git show "$GITHUB_SHA:.github/workflows/sh/nifi-upgrade-check-secret.sh" > "$SCRIPT"
+          bash "$SCRIPT"
+
+      # Runs even when the agent fails, because those are the runs the files help to debug, but not when the files
+      # contain OPENAI_API_KEY or GITHUB_TOKEN.
+      - name: Upload upgrade-temp-data
+        if: ${{ always() && steps.secret-check.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upgrade-temp-data
+          path: |
+            upgrade-temp-data/
+            !upgrade-temp-data/nifi-property-exports/
+            !upgrade-temp-data/nifi-helper-pom.xml
+            !upgrade-temp-data/releases-notes/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload release notes
+        if: ${{ always() && steps.secret-check.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: upgrade-temp-data/releases-notes/
+          if-no-files-found: warn
+          retention-days: 14
+
+      # The agent could have changed the scripts in the working tree, so they run as of the commit of this run.
+      - name: Save changes as a patch
+        env:
+          OUT_DIR: ${{ runner.temp }}/nifi-upgrade
+        run: |
+          set -euo pipefail
+          SCRIPTS_DIR="$RUNNER_TEMP/nifi-upgrade-scripts"
+          mkdir -p "$SCRIPTS_DIR"
+          for script in nifi-upgrade-checks.sh nifi-upgrade-save-patch.sh; do
+            git show "$GITHUB_SHA:.github/workflows/sh/$script" > "$SCRIPTS_DIR/$script"
+          done
+          bash "$SCRIPTS_DIR/nifi-upgrade-save-patch.sh"
+
+      - name: Upload patch
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nifi-upgrade
+          path: ${{ runner.temp }}/nifi-upgrade/
+          if-no-files-found: error
+          retention-days: 1
+
+  pull-request:
+    name: Open pull request
+    needs: [check, update]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      number: ${{ steps.create.outputs.pull-request-number }}
+    env:
+      NIFI_VERSION: ${{ needs.check.outputs.version }}
+      BRANCH: ${{ needs.check.outputs.branch }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download patch
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nifi-upgrade
+          path: ${{ runner.temp }}/nifi-upgrade
+
+      - name: Apply patch
+        id: prepare
+        env:
+          PATCH_DIR: ${{ runner.temp }}/nifi-upgrade
+        run: bash .github/workflows/sh/nifi-upgrade-apply-patch.sh
+
+      # token keeps the default of the action, GITHUB_TOKEN. Events from it start no workflow runs on their own, so
+      # the CI workflows of the pull request wait for a maintainer to approve them in the pull request before they run.
+      # sign-commits makes GitHub sign the commit as github-actions[bot]. With signing, the action ignores author and
+      # committer, so the bot is the author even where they are not set. They name the bot all the same, so that the
+      # inputs say what the commit shows.
+      - name: Create pull request
+        id: create
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: ${{ env.BRANCH }}
+          commit-message: |
+            feat: upgrade nifi to ${{ env.NIFI_VERSION }}
+
+            Assisted-by: opencode (${{ steps.prepare.outputs.model }})
+          title: "feat: upgrade nifi to ${{ env.NIFI_VERSION }}"
+          body-path: ${{ runner.temp }}/nifi-upgrade/pr-body.md
+          draft: ${{ steps.prepare.outputs.draft }}
+          author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          sign-commits: true
+
+  # The issue text from Jira is untrusted, so the agent here has no tools, and its result only goes to a comment on
+  # the pull request and to an artifact. Of the run steps, only the last one gets the token that can write the comment.
+  # The job checks out the commit of this run, not the branch of the pull request, so its scripts are not those the
+  # agent changed.
+  known-issues:
+    name: Analyze known issues
+    needs: [check, pull-request]
+    if: ${{ needs.pull-request.outputs.number != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      NIFI_VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download component properties of the target version
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nifi-property-export
+          path: upgrade-temp-data/nifi-property-exports/${{ env.NIFI_VERSION }}
+
+      - name: Search Jira for known issues
+        id: search
+        run: |
+          set -euo pipefail
+          CURRENT=$(sed -n "s/.*NIFI_VERSION='\([0-9.]*\)'.*/\1/p" ./Dockerfile | head -1)
+          bash .claude/skills/nifi-known-issues-skill/scripts/searchJiraIssues.sh "$CURRENT" "$NIFI_VERSION"
+          TOTAL=$(jq '.issues | length' "upgrade-temp-data/known-issues/jira-issues-$NIFI_VERSION.json")
+          echo "total=$TOTAL" >> "$GITHUB_OUTPUT"
+
+      # npm ci installs the exact versions and checksums of package-lock.json.
+      - name: Install opencode
+        if: ${{ steps.search.outputs.total != '0' }}
+        run: |
+          set -euo pipefail
+          OPENCODE_DIR="$RUNNER_TOOL_CACHE/opencode"
+          mkdir -p "$OPENCODE_DIR"
+          cp .github/opencode/package.json .github/opencode/package-lock.json "$OPENCODE_DIR/"
+          npm ci --prefix "$OPENCODE_DIR" --no-audit --no-fund
+          sudo ln -sf "$OPENCODE_DIR/node_modules/.bin/opencode" /usr/local/bin/opencode
+
+      - name: Classify known issues
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: bash .github/workflows/sh/nifi-upgrade-known-issues.sh
+
+      # This step and the next one run even when the analysis fails, so that the pull request says so.
+      - name: Upload known issues
+        id: upload
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: known-issues
+          path: upgrade-temp-data/known-issues/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Comment on the pull request
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.pull-request.outputs.number }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: bash .github/workflows/sh/nifi-upgrade-known-issues-comment.sh

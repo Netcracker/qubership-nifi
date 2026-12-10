@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Checks the classification of the known issues returned by the nifi-jira-issue-analyst subagent, checks in Jira the
-# version that introduced each regression, and joins the result with the Jira search result in
+# Checks the classification of the known issues returned by the agent that uses nifi-known-issues-skill, checks in
+# Jira the version that introduced each regression, and joins the result with the Jira search result in
 # upgrade-temp-data/known-issues/known-issues-<version>.md. The user reads the report and decides whether to accept
-# the upgrade. The script, not the agent, copies issue summaries from Jira into the table, so the agent never reads
-# them.
+# the upgrade.
+# Also writes the summary for the pull request comment to known-issues-summary-<version>.md in the same directory. It
+# holds only counts, issue keys, verdicts, and keywords, because the impact lines and the Jira fields are untrusted.
+# The issue keys are plain text, without links to Jira.
+# Exits with 2 when the classification array is incomplete or contains invalid entries, so that the caller can ask
+# the agent again. Other errors exit with a different non-zero status.
 set -Eeuo pipefail
 if [[ $# -ne 1 ]]; then
     echo "Usage: $0 <target_nifi_version>"
@@ -14,18 +18,20 @@ TARGET="$1"
 DIR="upgrade-temp-data/known-issues"
 ISSUES_FILE="${DIR}/jira-issues-${TARGET}.json"
 CLASSIFICATION_FILE="${DIR}/classification-${TARGET}.json"
+PARSE_ERROR_FILE="${CLASSIFICATION_FILE}.parse-error.txt"
 REPORT_FILE="${DIR}/known-issues-${TARGET}.md"
-# A report left by an earlier run must not pass for the result of this one.
-rm -f "$REPORT_FILE"
+SUMMARY_FILE="${DIR}/known-issues-summary-${TARGET}.md"
+# Clear reports and parser diagnostics left by an earlier run.
+rm -f "$REPORT_FILE" "$SUMMARY_FILE" "$PARSE_ERROR_FILE"
 SEARCH_URL="https://issues.apache.org/jira/rest/api/2/search"
-# Prints the error message $1, writes it to the known-issues report in place of the issue table, and exits with an
-# error.
+# Prints the error message $1, writes it to the known-issues report in place of the issue table, and exits with the
+# status $2, 1 by default.
 fail() {
     echo "$1" >&2
     mkdir -p "$DIR"
     printf '# Known issues for Apache NiFi %s\n\nThe known issues analysis failed:\n\n```text\n%s\n```\n' \
         "$TARGET" "$1" > "$REPORT_FILE"
-    exit 1
+    exit "${2:-1}"
 }
 
 # Timeout of one Jira request, in seconds.
@@ -40,7 +46,7 @@ fi
 if ! jq -e '(.keywords | type == "array") and (.issues | type == "array")' "$ISSUES_FILE" > /dev/null 2>&1; then
     fail "Error: '${ISSUES_FILE}' isn't valid JSON or has no keyword list or issue list. Run searchJiraIssues.sh again."
 fi
-# With no issues found, the subagent isn't run and there is nothing to classify. A classification left by an earlier
+# With no issues found, the agent isn't run and there is nothing to classify. A classification left by an earlier
 # run is replaced too: it would name issues that this search didn't find.
 if jq -e '.issues == []' "$ISSUES_FILE" > /dev/null; then
     echo '[]' > "$CLASSIFICATION_FILE"
@@ -48,16 +54,20 @@ fi
 if [[ ! -f "$CLASSIFICATION_FILE" ]]; then
     fail "Error: '${CLASSIFICATION_FILE}' not found."
 fi
-if ! jq empty "$CLASSIFICATION_FILE" > /dev/null 2>&1; then
-    fail "Error: '${CLASSIFICATION_FILE}' isn't valid JSON."
+# Keep the parser's output in a separate file because it reads untrusted text.
+if ! JSON_SHAPE=$(jq -js 'map(type)
+    | if . == ["array"] then empty
+      elif length == 0 then "no JSON values"
+      else "top-level types [\(join(", "))]"
+      end' "$CLASSIFICATION_FILE" 2>"$PARSE_ERROR_FILE"); then
+    fail "Error: '${CLASSIFICATION_FILE}' isn't valid JSON. See '${PARSE_ERROR_FILE}' for the jq diagnostic."
 fi
-# The file must hold exactly one JSON value, an array: a second value after it would be read as another
-# classification.
-if ! jq -es 'length == 1 and (.[0] | type == "array")' "$CLASSIFICATION_FILE" > /dev/null 2>&1; then
-    fail "Error: '${CLASSIFICATION_FILE}' must contain exactly one top-level JSON array."
+rm -f "$PARSE_ERROR_FILE"
+if [[ -n "$JSON_SHAPE" ]]; then
+    fail "Error: '${CLASSIFICATION_FILE}' must contain exactly one top-level JSON array. Found ${JSON_SHAPE}."
 fi
 
-# The classification comes from a subagent that read untrusted issue text. Accept only the fixed values, and report
+# The classification comes from an agent that read untrusted issue text. Accept only the fixed values, and report
 # a problem by the key or the position of the entry, never by its content.
 PROBLEMS=$(jq -r --slurpfile jira "$ISSUES_FILE" '
     def is_key: type == "string" and test("^NIFI-[0-9]+$");
@@ -88,7 +98,7 @@ PROBLEMS=$(jq -r --slurpfile jira "$ISSUES_FILE" '
     (($keys - map(.key?)) | .[] | "\(.): not classified")
 ' "$CLASSIFICATION_FILE")
 if [[ -n "$PROBLEMS" ]]; then
-    fail "Error: the classification in ${CLASSIFICATION_FILE} has problems:"$'\n'"${PROBLEMS}"
+    fail "Error: the classification in ${CLASSIFICATION_FILE} has problems:"$'\n'"${PROBLEMS}" 2
 fi
 
 # A regression exists in the target version only if the issue that introduced it was fixed in the target version or
@@ -182,11 +192,18 @@ REPORT_DEFS='
             fixes: ($i.fields.fixVersions // [] | map(.name))});
 '
 
-jq -r --slurpfile cls "$CLASSIFICATION_FILE" --argjson introduced "$INTRODUCED" --arg target "$TARGET" \
-    "$REPORT_DEFS"'
+SEARCH_DATE=""
+METADATA_FILE="${DIR}/jira-search-${TARGET}.json"
+if [[ -f "$METADATA_FILE" ]]; then
+    SEARCH_DATE=$(jq -r '.date // empty' "$METADATA_FILE" | tr -d '\r')
+fi
+
+jq -r --arg search_date "$SEARCH_DATE" --slurpfile cls "$CLASSIFICATION_FILE" --argjson introduced "$INTRODUCED" \
+    --arg target "$TARGET" "$REPORT_DEFS"'
     . as $search | rows as $rows
+    | (if $search_date == "" then $search.date // "unknown" else $search_date end) as $date
     | "# Known issues for Apache NiFi \($target)", "",
-      "- Target version: \($target)", "- Search date: \($search.date // "unknown")",
+      "- Target version: \($target)", "- Search date: \($date)",
       "- Issues found: \($rows | length)",
       (if ($search.duplicates // []) == [] then empty else
         "- Duplicates replaced by their originals: "
@@ -206,4 +223,25 @@ jq -r --slurpfile cls "$CLASSIFICATION_FILE" --argjson introduced "$INTRODUCED" 
        | if $suspicious == [] then "- none" else $suspicious[] end)
 ' "$ISSUES_FILE" > "$REPORT_FILE"
 
-echo "Saved to ${REPORT_FILE}"
+jq -r --slurpfile cls "$CLASSIFICATION_FILE" --argjson introduced "$INTRODUCED" --arg target "$TARGET" \
+    "$REPORT_DEFS"'
+    rows as $rows
+    | def count($verdict): $rows | map(select(.verdict == $verdict)) | length;
+      # A title and a list of the issues that match f, or nothing when there are none.
+      def section($title; f): ($rows | map(select(f))) as $found
+          | if $found == [] then empty else
+              "", $title, "",
+              ($found[] | "- \(.key)" + (if .keywords == [] then "" else " (\(.keywords | join(", ")))" end))
+            end;
+      "## Known issues for Apache NiFi \($target)", "",
+      "Issues found: \($rows | length) (breaks-feature: \(count("breaks-feature")), "
+          + "workaround: \(count("workaround")), not relevant: \(count("not relevant")))",
+      (if $rows == [] then empty else
+        "", "An AI model gave these verdicts from the text of the Jira issues. "
+            + "Review the detailed report before you merge."
+       end),
+      section("Breaks a feature:"; .verdict == "breaks-feature"),
+      section("Suspicious content, read these issues in Jira:"; .suspicious == "yes")
+' "$ISSUES_FILE" > "$SUMMARY_FILE"
+
+echo "Saved to ${REPORT_FILE} and ${SUMMARY_FILE}"
