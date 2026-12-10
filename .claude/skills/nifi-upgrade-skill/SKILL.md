@@ -115,22 +115,9 @@ mvn -q clean install --batch-mode --no-transfer-progress -Dgpg.skip=true -Dexclu
 The tests tagged `DockerBased` run in the CI of the pull request. Under "Tasks for the reviewer", say that this run
 did not run them.
 
-For each release, use `docker buildx imagetools inspect apache/nifi:<VERSION>` to find the top-level manifest digest.
-Export each release with its version and `sha256:` digest:
 ## 10. Compare nifi component properties
 
 Compare the property exports of both versions:
-
-```bash
-mvn exec:java --batch-mode --no-transfer-progress -q -f <PROJECT_ROOT>/pom.xml \
-mvn exec:java -q -f <PROJECT_ROOT>/pom.xml \
-  -pl qubership-nifi-tools/qubership-nifi-api-export-tool \
-  -DROOT_LOG_LEVEL=ERROR \
-  -Dexec.args="--version <VERSION> --image-digest <IMAGE_DIGEST> \
-               --output-dir ./upgrade-temp-data/nifi-property-exports/<VERSION>"
-```
-
-Compare:
 
 ```bash
 mvn exec:java -q -f <PROJECT_ROOT>/pom.xml \
