@@ -356,6 +356,100 @@
 				}
 			},
 			"response": []
+		},
+		{
+			"name": "Create read policy for /restricted-components/execute-code",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 201 or 409\", function () {",
+							"    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+							"});",
+							"if (pm.response.code === 201) {",
+							"    pm.test(\"Created policy has the requested resource and action\", function () {",
+							"        const policy = pm.response.json().component;",
+							"        pm.expect(policy.resource, \"policy resource\").to.eql(\"/restricted-components/execute-code\");",
+							"        pm.expect(policy.action, \"policy action\").to.eql(\"read\");",
+							"    });",
+							"}"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"revision\": {\r\n        \"clientId\": \"{{$guid}}\",\r\n        \"version\": 0\r\n    },\r\n    \"component\": {\r\n        \"resource\": \"/restricted-components/execute-code\",\r\n        \"action\": \"read\",\r\n        \"users\": [],\r\n        \"userGroups\": []\r\n    }\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{nifi.url}}/nifi-api/policies",
+					"host": [
+						"{{nifi.url}}"
+					],
+					"path": [
+						"nifi-api",
+						"policies"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Create write policy for /restricted-components/execute-code",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 201 or 409\", function () {",
+							"    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+							"});",
+							"if (pm.response.code === 201) {",
+							"    pm.test(\"Created policy has the requested resource and action\", function () {",
+							"        const policy = pm.response.json().component;",
+							"        pm.expect(policy.resource, \"policy resource\").to.eql(\"/restricted-components/execute-code\");",
+							"        pm.expect(policy.action, \"policy action\").to.eql(\"write\");",
+							"    });",
+							"}"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"revision\": {\r\n        \"clientId\": \"{{$guid}}\",\r\n        \"version\": 0\r\n    },\r\n    \"component\": {\r\n        \"resource\": \"/restricted-components/execute-code\",\r\n        \"action\": \"write\",\r\n        \"users\": [],\r\n        \"userGroups\": []\r\n    }\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{nifi.url}}/nifi-api/policies",
+					"host": [
+						"{{nifi.url}}"
+					],
+					"path": [
+						"nifi-api",
+						"policies"
+					]
+				}
+			},
+			"response": []
 		}
 	]
 }
