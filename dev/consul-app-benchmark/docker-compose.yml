@@ -3,7 +3,7 @@
 # run-benchmark.sh sets FRAMEWORK, CONSUL_URL, and JAVA_OPTS.
 services:
   consul:
-    image: docker.io/hashicorp/consul:1.22@sha256:a230dcea0bb107bd7958a912d1429fb7f9d399637de7ffb814b34412b9e8c543
+    image: docker.io/hashicorp/consul:2.1@sha256:a88c5e1c766c8060c70310127b045ab9073b97e7bbeb81da63906c8e23738e04
     container_name: consul-app-bench-consul
     hostname: consul
     healthcheck:
