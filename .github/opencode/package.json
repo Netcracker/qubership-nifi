@@ -2,6 +2,6 @@
   "name": "opencode-npm",
   "private": true,
   "dependencies": {
-    "opencode-ai": "1.19.4"
+    "opencode-ai": "1.19.6"
   }
 }
