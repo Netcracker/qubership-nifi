@@ -51,7 +51,7 @@ services:
       retries: 30
 
   linter:
-    image: ghcr.io/netcracker/qubership-api-linter-service:1.5.0@sha256:d328aa537dd090e18fae04c2b3dff359eb54c8338b330979719aff84876ee7b9
+    image: ghcr.io/netcracker/qubership-api-linter-service:2.0.0@sha256:6553811c7acf0a45dc4f6f058e7cccf426e17963d587146ff6ebfd8149f80435
     environment:
       LINTER_CONFIG_FOLDER: /app/qubership-api-linter-service
     configs:
