@@ -217,6 +217,13 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "A Spring Boot minor upgrade can require a new Spring Cloud release train. Renovate treats that train as a major update, so keep both update types in one PR.",
+      "matchManagers": ["maven"],
+      "matchPackageNames": ["org.springframework.boot:*", "org.springframework.cloud:*"],
+      "groupName": "Spring Boot and Spring Cloud",
+      "separateMajorMinor": false
+    },
+    {
       "description": [
         "Quarkus majors break extensions and configuration, so they are upgraded by hand after dashboard approval."
       ],
