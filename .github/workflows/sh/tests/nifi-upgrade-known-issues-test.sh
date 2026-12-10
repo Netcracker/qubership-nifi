@@ -187,7 +187,7 @@ test_a_successful_run_prints_opencode_streams_without_printing_the_log_file() {
     run_analysis
     assert_eq 0 "$STATUS" "exit status, output: $OUTPUT"
     assert_eq json "$(sed -n '/^--format$/{n;p;}' args-1)" "OpenCode event format"
-    assert_eq DEBUG "$(sed -n '/^--log-level$/{n;p;}' args-1)" "OpenCode log level"
+    assert_eq INFO "$(sed -n '/^--log-level$/{n;p;}' args-1)" "OpenCode log level"
     assert_contains "$(cat args-1)" "--print-logs" "OpenCode arguments"
     assert_contains "$OUTPUT" "$(cat run-stdout)" "stdout in the step log"
     assert_contains "$OUTPUT" "$(cat run-stderr)" "stderr in the step log"

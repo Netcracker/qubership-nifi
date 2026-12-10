@@ -62,13 +62,13 @@ classify() {
     fi
 
     (cd "$work_dir/empty" \
-        && OPENCODE_CONFIG="$config" timeout -k 5s 30s opencode models openai --refresh >/dev/null) </dev/null 2>&1 \
+        && OPENCODE_CONFIG="$config" timeout -k 5s 30s opencode models openai --refresh >/dev/null) 2>&1 \
         || printf 'OpenCode model catalog refresh failed with exit status %s.\n' "$?"
 
     # An explicit title avoids a model request to name the session. The temporary directory makes it unique.
     (cd "$work_dir/empty" \
         && OPENCODE_CONFIG="$config" timeout -k 30s 10m opencode run --agent nifi-known-issues \
-            --format json --print-logs --log-level DEBUG --title "$title" "Classify the issues in the JSON object below.") \
+            --format json --print-logs --log-level INFO --title "$title" "Classify the issues in the JSON object below.") \
         <"$ISSUES_FILE" 2>&1 || status=$?
     if [ -n "$log_token" ]; then
         printf '\n::%s::\n' "$log_token"
