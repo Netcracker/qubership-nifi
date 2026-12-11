@@ -336,15 +336,15 @@
     },
     {
       "description": [
-        "Quarkus platform upgrades move together with core-quarkus-external-bom and are done by hand, so only 3.33.3.x builds are allowed."
+        "Quarkus platform upgrades move together with core-quarkus-external-bom and are done by hand, so only 3.40.2 builds are allowed."
       ],
       "matchManagers": ["maven"],
       "matchPackageNames": ["io.quarkus.platform:*"],
-      "allowedVersions": "/^3\\.33\\.3\\./"
+      "allowedVersions": "/^3\\.40\\.2/"
     },
     {
       "description": [
-        "core-quarkus-external-bom 1.0.9 requires Netty 4.1.x, so netty-bom stays on 4.1.x until that BOM moves to a newer Netty."
+        "core-quarkus-external-bom 1.2.3 requires Netty 4.1.x, so netty-bom stays on 4.1.x until that BOM moves to a newer Netty."
       ],
       "matchManagers": ["maven"],
       "matchPackageNames": ["io.netty:netty-bom"],
@@ -465,7 +465,7 @@
       {
         "matchManagers": ["maven"],
         "matchPackageNames": ["io.quarkus.platform:*"],
-        "allowedVersions": "/^3\\.33\\.3\\./"
+        "allowedVersions": "/^3\\.40\\.2/"
       },
       {
         "matchManagers": ["maven"],

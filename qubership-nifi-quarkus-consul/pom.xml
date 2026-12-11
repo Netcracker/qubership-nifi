@@ -47,9 +47,9 @@
         <skipUnitTests>false</skipUnitTests>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--libraries versions-->
-        <quarkus.platform.version>3.33.3.3</quarkus.platform.version>
-        <quarkus-plugin.version>3.33.3.3</quarkus-plugin.version>
-        <core-quarkus-external-bom.version>1.0.9</core-quarkus-external-bom.version>
+        <quarkus.platform.version>3.40.2</quarkus.platform.version>
+        <quarkus-plugin.version>3.40.2</quarkus-plugin.version>
+        <core-quarkus-external-bom.version>1.2.3</core-quarkus-external-bom.version>
         <netty.version>4.1.141.Final</netty.version>
         <jackson.version>2.23.0</jackson.version>
         <!--test libraries versions-->
