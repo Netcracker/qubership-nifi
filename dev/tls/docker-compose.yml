@@ -91,7 +91,7 @@ services:
       start_period: 15s
     restart: unless-stopped
   qubership-nifi-registry:
-    image: ghcr.io/netcracker/qubership-nifi-registry:latest@sha256:917f8ef72db251df91039d3b4f567d4732a9e9f453b56d6a5756cbc23fc375b3
+    image: ghcr.io/netcracker/qubership-nifi-registry:latest@sha256:d4635806f922a6482602b86dae2616bb1113ef3adda371188d8e397d44ad092e
     container_name: qubership-nifi-registry
     depends_on:
       qubership-nifi-toolkit:
