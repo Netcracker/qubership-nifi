@@ -11,7 +11,7 @@ description: Keeps README.md, docs/user-guide.md, docs/administrator-guide.md, a
 | --- | --- |
 | Environment variable added/removed/changed | `docs/administrator-guide.md` - Environment variables table |
 | New Processor / Controller Service / Reporting Task, or a property added to an existing one | `docs/user-guide.md` (regenerated - see below); exclude test-only artifacts via `docs/template/documentGeneratorConfig.yaml` instead of hand-editing the generated tables |
-| New extension point, volume/directory, logging or NiFi-config mechanism, cluster-config option | `docs/administrator-guide.md` - matching section |
+| New extension point, volume, directory, logging mechanism, Qubership NiFi configuration mechanism, or cluster configuration option | `docs/administrator-guide.md` - matching section |
 | New installation/deployment step or prerequisite | `docs/installation-guide.md` |
 | New tool, child module, or capability listed in the top-level bullets | `README.md` (Overview/Tools section) and, for a new tool, its own `<module>/README.md` plus the `qubership-nifi-tools/README.md` tool list |
 
@@ -24,6 +24,15 @@ matching bullet in root `README.md`'s Overview section - that list enumerates
 capability *categories* (bulk DB operations, rules-based validation, etc.),
 not individual components, and would grow unreadable if it tracked every
 component. Only touch it when the change introduces a genuinely new category.
+
+### Apache NiFi server properties
+
+Use the Apache NiFi System Administrator's Guide linked from "Changing NiFi configuration properties" in
+`docs/administrator-guide.md` as the reference for upstream property names, values, and defaults. An upstream
+property addition, removal, rename, or default change alone requires no edit to the Qubership administrator guide,
+even when the change is synced to a Consul template. Edit the affected section when administrators need
+Qubership-specific guidance on a project override or a Consul setup step.
+Correct any statements in the administrator guide that the property change makes inaccurate.
 
 ## 2. Regenerating docs/user-guide.md
 
