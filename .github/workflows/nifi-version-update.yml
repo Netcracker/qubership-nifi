@@ -270,10 +270,12 @@ jobs:
       - name: Add the image refresh warning to the pull request body
         if: steps.refresh_test_image.outcome == 'failure'
         run: |
-          printf '\n%s\n' \
-            '**The automatic dev-tools image refresh failed.**' \
-            'Add the latest released Qubership NiFi image tag to `.github/dev-tools-test-tags.yml` before merging.' \
-            >> "$RUNNER_TEMP/nifi-upgrade/pr-body.md"
+          cat >> "$RUNNER_TEMP/nifi-upgrade/pr-body.md" <<'EOF'
+
+          **The automatic dev-tools image refresh failed.**
+
+          Add the latest released Qubership NiFi image tag to `.github/dev-tools-test-tags.yml` before merging.
+          EOF
 
       # token keeps the default of the action, GITHUB_TOKEN. Events from it start no workflow runs on their own, so
       # the CI workflows of the pull request wait for a maintainer to approve them in the pull request before they run.
