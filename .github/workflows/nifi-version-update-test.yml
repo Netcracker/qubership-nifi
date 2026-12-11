@@ -14,6 +14,7 @@ on:
     paths:
       - '.github/workflows/sh/nifi-version-check.sh'
       - '.github/workflows/sh/nifi-upgrade-*.sh'
+      - '.github/workflows/sh/read-dev-tools-test-tags.sh'
       - '.github/workflows/sh/tests/**'
       - '.github/workflows/nifi-version-update-test.yml'
       - '.github/opencode/**'
@@ -45,6 +46,7 @@ jobs:
             relevant:
               - '.github/workflows/sh/nifi-version-check.sh'
               - '.github/workflows/sh/nifi-upgrade-*.sh'
+              - '.github/workflows/sh/read-dev-tools-test-tags.sh'
               - '.github/workflows/sh/tests/**'
               - '.github/workflows/nifi-version-update-test.yml'
               - '.github/opencode/**'

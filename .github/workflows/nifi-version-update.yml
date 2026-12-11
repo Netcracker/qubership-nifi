@@ -255,6 +255,17 @@ jobs:
           PATCH_DIR: ${{ runner.temp }}/nifi-upgrade
         run: bash .github/workflows/sh/nifi-upgrade-apply-patch.sh
 
+      - name: Add the latest released image to dev tools tests
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! bash .github/workflows/sh/nifi-upgrade-add-test-image.sh; then
+            echo "::error::Could not add the latest image tag to .github/dev-tools-test-tags.yml." \
+              "Add the tag to the upgrade pull request manually."
+            exit 1
+          fi
+
       # token keeps the default of the action, GITHUB_TOKEN. Events from it start no workflow runs on their own, so
       # the CI workflows of the pull request wait for a maintainer to approve them in the pull request before they run.
       # sign-commits makes GitHub sign the commit as github-actions[bot]. With signing, the action ignores author and
