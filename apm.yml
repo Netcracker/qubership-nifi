@@ -6,11 +6,11 @@ targets:
   - codex
 dependencies:
   apm:
-    - Netcracker/qubership-ai-packages/agent-packages/qubership-repo-essentials#7d847cf108d9550face1b482cb1acd79a0753f6f # main
-    - Netcracker/qubership-ai-packages/agent-packages/javadoc-authoring#7d847cf108d9550face1b482cb1acd79a0753f6f # main
-    - Netcracker/qubership-ai-packages/agent-packages/final-review#7d847cf108d9550face1b482cb1acd79a0753f6f # main
-    - Netcracker/qubership-ai-packages/agent-packages/test-authoring#7d847cf108d9550face1b482cb1acd79a0753f6f # main
-    - Netcracker/qubership-ai-packages/agent-packages/pythondoc-authoring#7d847cf108d9550face1b482cb1acd79a0753f6f # main
+    - Netcracker/qubership-ai-packages/agent-packages/qubership-repo-essentials#5b7629472ebd064e25ba562fa93ee63116254c0a # main
+    - Netcracker/qubership-ai-packages/agent-packages/javadoc-authoring#5b7629472ebd064e25ba562fa93ee63116254c0a # main
+    - Netcracker/qubership-ai-packages/agent-packages/final-review#5b7629472ebd064e25ba562fa93ee63116254c0a # main
+    - Netcracker/qubership-ai-packages/agent-packages/test-authoring#5b7629472ebd064e25ba562fa93ee63116254c0a # main
+    - Netcracker/qubership-ai-packages/agent-packages/pythondoc-authoring#5b7629472ebd064e25ba562fa93ee63116254c0a # main
     - ./agent-packages/qubership-nifi-linters
     - path: ./agent-packages/qubership-nifi-lint-hook-claude
       targets: [claude]
