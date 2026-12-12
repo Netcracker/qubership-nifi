@@ -1,0 +1,7 @@
+propertiesAllowedToDelete:
+  - GetSplunk:
+      - Security Protocol
+  - PutSplunkHTTP:
+      - Security Protocol
+  - QuerySplunkIndexingStatus:
+      - Security Protocol
