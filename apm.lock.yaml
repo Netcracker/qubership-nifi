@@ -1,5 +1,5 @@
 lockfile_version: '1'
-generated_at: '2026-12-11T20:26:49.544226+00:00'
+generated_at: '2026-12-14T14:37:14.108331+00:00'
 apm_version: 0.35.0
 dependencies:
 - repo_url: _local/nifi-development-kit
@@ -85,23 +85,29 @@ dependencies:
   content_hash: sha256:9f072e5556e2dc1d7ecfab927e2e3e9a5461284f5691d1fd47c82003c81e4f9a
 - repo_url: _local/qubership-nifi-docs-maintenance
   name: qubership-nifi-docs-maintenance
-  version: 1.1.0
+  version: 1.2.0
   package_type: apm_package
   deployed_files:
+  - .agents/skills/nifi-openapi-upgrade-notes
+  - .agents/skills/nifi-openapi-upgrade-notes/SKILL.md
   - .agents/skills/update-project-documentation
   - .agents/skills/update-project-documentation/SKILL.md
   - .claude/rules/update-project-documentation.md
+  - .claude/skills/nifi-openapi-upgrade-notes
+  - .claude/skills/nifi-openapi-upgrade-notes/SKILL.md
   - .claude/skills/update-project-documentation
   - .claude/skills/update-project-documentation/SKILL.md
   - .cursor/rules/update-project-documentation.mdc
   deployed_file_hashes:
+    .agents/skills/nifi-openapi-upgrade-notes/SKILL.md: sha256:5e1c0811ebf669ea8e8badf867f1707590e4038ebf96953f58d4811bdc48ae01
     .agents/skills/update-project-documentation/SKILL.md: sha256:1bd9fc73b6495943fcd60026f7a0c53caec1e28d580e058e2bcea01fc34d58d2
     .claude/rules/update-project-documentation.md: sha256:e680628acc6ee9db850a4456eb55e1ad1d07c2d9830236ae3c3008365d52e8a7
+    .claude/skills/nifi-openapi-upgrade-notes/SKILL.md: sha256:5e1c0811ebf669ea8e8badf867f1707590e4038ebf96953f58d4811bdc48ae01
     .claude/skills/update-project-documentation/SKILL.md: sha256:1bd9fc73b6495943fcd60026f7a0c53caec1e28d580e058e2bcea01fc34d58d2
     .cursor/rules/update-project-documentation.mdc: sha256:dad73340e07947efc24eb06c08e9f80e0b0fb15e069c2c8d32b19f7522e64bbe
   source: local
   local_path: ./agent-packages/qubership-nifi-docs-maintenance
-  content_hash: sha256:152b2ba75f62a10bef91093df80b46dbbadaf5d62f655e9327ed087d72c7023f
+  content_hash: sha256:75a695440828f92ceadcf277b0ce641b849504e0b67ad50c8c71b206734bc9f0
 - repo_url: _local/qubership-nifi-lint-hook
   name: qubership-nifi-lint-hook
   version: 1.0.1
@@ -1102,6 +1108,24 @@ deployments:
   content_hash: sha256:5ea3e318e6f6d6ec0c58943ad9d49af0a7aae281f372d43537d25146f0cad914
 - kind: project-relative
   target: claude
+  value: .claude/skills/nifi-openapi-upgrade-notes
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/qubership-nifi-docs-maintenance
+  active_owner: ./agent-packages/qubership-nifi-docs-maintenance
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/nifi-openapi-upgrade-notes/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/qubership-nifi-docs-maintenance
+  active_owner: ./agent-packages/qubership-nifi-docs-maintenance
+  content_hash: sha256:5e1c0811ebf669ea8e8badf867f1707590e4038ebf96953f58d4811bdc48ae01
+- kind: project-relative
+  target: claude
   value: .claude/skills/nifi-troubleshooting
   runtime: null
   scope: project
@@ -1865,6 +1889,24 @@ deployments:
   - ./agent-packages/nifi-development-kit
   active_owner: ./agent-packages/nifi-development-kit
   content_hash: sha256:5ea3e318e6f6d6ec0c58943ad9d49af0a7aae281f372d43537d25146f0cad914
+- kind: project-relative
+  target: codex
+  value: .agents/skills/nifi-openapi-upgrade-notes
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/qubership-nifi-docs-maintenance
+  active_owner: ./agent-packages/qubership-nifi-docs-maintenance
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/nifi-openapi-upgrade-notes/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/qubership-nifi-docs-maintenance
+  active_owner: ./agent-packages/qubership-nifi-docs-maintenance
+  content_hash: sha256:5e1c0811ebf669ea8e8badf867f1707590e4038ebf96953f58d4811bdc48ae01
 - kind: project-relative
   target: codex
   value: .agents/skills/nifi-troubleshooting

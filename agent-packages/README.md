@@ -164,7 +164,7 @@ for the full workflow and its reference files.
 
 ### `qubership-nifi-docs-maintenance`
 
-Provides the `update-project-documentation` skill: keeps `README.md`,
+The `update-project-documentation` skill keeps `README.md`,
 `docs/user-guide.md`, `docs/administrator-guide.md`, and
 `docs/installation-guide.md` in sync after a significant change, such as an
 environment variable added, removed, or changed, a new NiFi Processor,
@@ -186,6 +186,11 @@ variable, NiFi component, or tool/child module is added, removed, or changed.
 See the
 [`update-project-documentation` skill](qubership-nifi-docs-maintenance/.apm/skills/update-project-documentation/SKILL.md)
 for the full workflow.
+
+Use the
+[`nifi-openapi-upgrade-notes` skill](qubership-nifi-docs-maintenance/.apm/skills/nifi-openapi-upgrade-notes/SKILL.md)
+to draft grouped Markdown upgrade notes from an OpenAPI spec check run. The skill verifies the reported findings
+against both specs and lists each affected operation by HTTP method and path.
 
 ### `qubership-nifi-troubleshooting`
 
