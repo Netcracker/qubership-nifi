@@ -1,5 +1,5 @@
 lockfile_version: '1'
-generated_at: '2026-12-14T13:42:02.097344+00:00'
+generated_at: '2026-12-14T14:37:14.108331+00:00'
 apm_version: 0.35.0
 dependencies:
 - repo_url: _local/nifi-development-kit
@@ -99,15 +99,15 @@ dependencies:
   - .claude/skills/update-project-documentation/SKILL.md
   - .cursor/rules/update-project-documentation.mdc
   deployed_file_hashes:
-    .agents/skills/nifi-openapi-upgrade-notes/SKILL.md: sha256:16f28e8d652302c2613a67b80531cfddeef84fb9fef6280c7a5ee517b31e0858
+    .agents/skills/nifi-openapi-upgrade-notes/SKILL.md: sha256:5e1c0811ebf669ea8e8badf867f1707590e4038ebf96953f58d4811bdc48ae01
     .agents/skills/update-project-documentation/SKILL.md: sha256:1bd9fc73b6495943fcd60026f7a0c53caec1e28d580e058e2bcea01fc34d58d2
     .claude/rules/update-project-documentation.md: sha256:e680628acc6ee9db850a4456eb55e1ad1d07c2d9830236ae3c3008365d52e8a7
-    .claude/skills/nifi-openapi-upgrade-notes/SKILL.md: sha256:16f28e8d652302c2613a67b80531cfddeef84fb9fef6280c7a5ee517b31e0858
+    .claude/skills/nifi-openapi-upgrade-notes/SKILL.md: sha256:5e1c0811ebf669ea8e8badf867f1707590e4038ebf96953f58d4811bdc48ae01
     .claude/skills/update-project-documentation/SKILL.md: sha256:1bd9fc73b6495943fcd60026f7a0c53caec1e28d580e058e2bcea01fc34d58d2
     .cursor/rules/update-project-documentation.mdc: sha256:dad73340e07947efc24eb06c08e9f80e0b0fb15e069c2c8d32b19f7522e64bbe
   source: local
   local_path: ./agent-packages/qubership-nifi-docs-maintenance
-  content_hash: sha256:b7fcbb9cc8bbafe1921afafd1f9d5da84770303989c3beb48f0400a464af641a
+  content_hash: sha256:75a695440828f92ceadcf277b0ce641b849504e0b67ad50c8c71b206734bc9f0
 - repo_url: _local/qubership-nifi-lint-hook
   name: qubership-nifi-lint-hook
   version: 1.0.1
@@ -594,6 +594,31 @@ dependencies:
     .claude/skills/qubership-workflow-conventions/zizmor-rules.md: sha256:f0b1e9aa4def06f87e0bb8fff6ef23cdcfbd0565891cd64b274460e8029034dc
     .cursor/rules/qubership-workflow-hub-usage.mdc: sha256:4370214b5f0aa197a566188742fcb9f3403ceab32f5703aaab8f7d6926f238b2
   content_hash: sha256:2dc1f71627197baa20e9e90909367fad17aec18d652cef85ce92d993a188a860
+- repo_url: netcracker/qubership-ai-packages
+  materialization_repo_url: Netcracker/qubership-ai-packages
+  name: agent-instruction-authoring
+  host: github.com
+  resolved_commit: 5b7629472ebd064e25ba562fa93ee63116254c0a
+  resolved_ref: 5b7629472ebd064e25ba562fa93ee63116254c0a
+  version: 1.0.0
+  virtual_path: agent-packages/agent-instruction-authoring
+  is_virtual: true
+  depth: 3
+  resolved_by: Netcracker/qubership-ai-packages
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/agent-instruction-authoring
+  - .agents/skills/agent-instruction-authoring/SKILL.md
+  - .claude/rules/agent-instruction-authoring.md
+  - .claude/skills/agent-instruction-authoring
+  - .claude/skills/agent-instruction-authoring/SKILL.md
+  - .cursor/rules/agent-instruction-authoring.mdc
+  deployed_file_hashes:
+    .agents/skills/agent-instruction-authoring/SKILL.md: sha256:64016b45cd2721a46a4a5bdaf1594e8488851642db343052a40728b5f5df05cb
+    .claude/rules/agent-instruction-authoring.md: sha256:a0b7e8f67ac64d551a30f84249c0c36ccc66eeb3e011e66ec882963bea6d2308
+    .claude/skills/agent-instruction-authoring/SKILL.md: sha256:64016b45cd2721a46a4a5bdaf1594e8488851642db343052a40728b5f5df05cb
+    .cursor/rules/agent-instruction-authoring.mdc: sha256:4e0d957d1b1e4e37a1a3a1e769b62329035aeed18036049668c5daefedb1d969
+  content_hash: sha256:13749722d036a34645a90538912984dca854f0599445d616fba26322851c72c9
 deployments:
 - kind: project-relative
   target: claude
@@ -622,6 +647,15 @@ deployments:
   - ./agent-packages/qubership-nifi-lint-hook-claude
   active_owner: ./agent-packages/qubership-nifi-lint-hook-claude
   content_hash: sha256:d83cbb2da7d7b635958b03dd2c8e4a85e8158d105a32f0494a0fa77c3cf0cf10
+- kind: project-relative
+  target: claude
+  value: .claude/rules/agent-instruction-authoring.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  content_hash: sha256:a0b7e8f67ac64d551a30f84249c0c36ccc66eeb3e011e66ec882963bea6d2308
 - kind: project-relative
   target: claude
   value: .claude/rules/apm-authoring.md
@@ -748,6 +782,24 @@ deployments:
   - ./agent-packages/qubership-nifi-docs-maintenance
   active_owner: ./agent-packages/qubership-nifi-docs-maintenance
   content_hash: sha256:e680628acc6ee9db850a4456eb55e1ad1d07c2d9830236ae3c3008365d52e8a7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/agent-instruction-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/agent-instruction-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  content_hash: sha256:64016b45cd2721a46a4a5bdaf1594e8488851642db343052a40728b5f5df05cb
 - kind: project-relative
   target: claude
   value: .claude/skills/apm-authoring
@@ -1071,7 +1123,7 @@ deployments:
   owners:
   - ./agent-packages/qubership-nifi-docs-maintenance
   active_owner: ./agent-packages/qubership-nifi-docs-maintenance
-  content_hash: sha256:16f28e8d652302c2613a67b80531cfddeef84fb9fef6280c7a5ee517b31e0858
+  content_hash: sha256:5e1c0811ebf669ea8e8badf867f1707590e4038ebf96953f58d4811bdc48ae01
 - kind: project-relative
   target: claude
   value: .claude/skills/nifi-troubleshooting
@@ -1515,6 +1567,24 @@ deployments:
   content_hash: sha256:1bd9fc73b6495943fcd60026f7a0c53caec1e28d580e058e2bcea01fc34d58d2
 - kind: project-relative
   target: codex
+  value: .agents/skills/agent-instruction-authoring
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/agent-instruction-authoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  content_hash: sha256:64016b45cd2721a46a4a5bdaf1594e8488851642db343052a40728b5f5df05cb
+- kind: project-relative
+  target: codex
   value: .agents/skills/apm-authoring
   runtime: null
   scope: project
@@ -1836,7 +1906,7 @@ deployments:
   owners:
   - ./agent-packages/qubership-nifi-docs-maintenance
   active_owner: ./agent-packages/qubership-nifi-docs-maintenance
-  content_hash: sha256:16f28e8d652302c2613a67b80531cfddeef84fb9fef6280c7a5ee517b31e0858
+  content_hash: sha256:5e1c0811ebf669ea8e8badf867f1707590e4038ebf96953f58d4811bdc48ae01
 - kind: project-relative
   target: codex
   value: .agents/skills/nifi-troubleshooting
@@ -2323,6 +2393,15 @@ deployments:
   - ./agent-packages/qubership-nifi-lint-hook
   active_owner: ./agent-packages/qubership-nifi-lint-hook
   content_hash: sha256:d83cbb2da7d7b635958b03dd2c8e4a85e8158d105a32f0494a0fa77c3cf0cf10
+- kind: project-relative
+  target: cursor
+  value: .cursor/rules/agent-instruction-authoring.mdc
+  runtime: null
+  scope: project
+  owners:
+  - netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  active_owner: netcracker/qubership-ai-packages/agent-packages/agent-instruction-authoring
+  content_hash: sha256:4e0d957d1b1e4e37a1a3a1e769b62329035aeed18036049668c5daefedb1d969
 - kind: project-relative
   target: cursor
   value: .cursor/rules/apm-authoring.mdc

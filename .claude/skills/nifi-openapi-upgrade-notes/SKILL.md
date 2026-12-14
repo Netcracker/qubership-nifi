@@ -20,7 +20,7 @@ description: >-
    with an `exceptionReason`, which records CI approval.
 3. Retrieve the exact candidate and baseline copies of `docs/openapi/openapi.json` from the run. The current
    workflow compares the checked-out commit with its first parent. On PR runs, use the merge commit from the
-   checkout log for that attempt. The run API's `head_sha` can point to the PR head instead. Confirm the pair
+   checkout log for that attempt. The run APIs `head_sha` can point to the PR head instead. Confirm the pair
    against `spec-versions.json`, since matching versions alone can identify several different spec revisions.
    Inspect `.github/workflows/openapi-spec-check.yml` at the run revision if the spec selection has changed.
 
