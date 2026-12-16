@@ -1,5 +1,4 @@
 import pytest
-
 from json_format import (
     DEFAULT_INDENT,
     WARN_COLON,
@@ -10,7 +9,6 @@ from json_format import (
     dumps,
     reformat,
 )
-
 
 # ---------------------------------------------------------------------------
 # detect_format - reproducible dimensions
@@ -328,19 +326,21 @@ _STABLE_SAMPLES = [
     ("inline array of objects", '{"a": [{"b": 1}, {"c": 2}]}'),
     (
         "nested object arrays",
-        '{\n'
-        '  "processGroups": [\n'
-        '    {\n'
-        '      "processors": [\n'
-        '        {\n'
-        '          "properties": {\n'
-        '            "x": "1"\n'
-        '          }\n'
-        '        }\n'
-        '      ]\n'
-        '    }\n'
-        '  ]\n'
-        '}',
+        (
+            '{\n'
+            '  "processGroups": [\n'
+            '    {\n'
+            '      "processors": [\n'
+            '        {\n'
+            '          "properties": {\n'
+            '            "x": "1"\n'
+            '          }\n'
+            '        }\n'
+            '      ]\n'
+            '    }\n'
+            '  ]\n'
+            '}'
+        ),
     ),
     (
         "array of arrays of objects",

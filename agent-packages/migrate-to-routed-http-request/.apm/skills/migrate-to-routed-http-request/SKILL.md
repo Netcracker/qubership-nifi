@@ -44,7 +44,7 @@ python scripts/migrate.py nifi
 
 The script follows nested process groups under `flowContents`. It retains processor IDs, custom names, connections,
 the HTTP Context Map used by HandleHttpResponse, method settings, queue size, multipart limits, and parameter
-selection. It copies Allowed Paths as a regex. For an HTTP Context Map defined in the export, the script
+selection. It copies the regular expression from Allowed Paths. For an HTTP Context Map defined in the export, the script
 copies Request Expiration to Request Queue Timeout. It uses the StandardHttpContextMap default of `1 min`
 when the local map omits the value. For an external map, it uses `30 sec`.
 If the expiration references a parameter, verify that it resolves to the same value in the processor's group.
@@ -55,8 +55,8 @@ Review the preview before applying it.
 
 - For missing or blank Allowed Paths, leave the processor unchanged and ask the user for a route by processor ID.
   For an assessment, report any proposed route without editing the export. Only for a migration request,
-  set Allowed Paths to the agreed regex once supplied and rerun the preview.
-- Resolve duplicate patterns even when the methods differ. Check distinct regexes for overlaps and resolve
+  set Allowed Paths to the agreed regular expression once supplied and rerun the preview.
+- Resolve duplicate patterns even when the methods differ. Check distinct patterns for overlaps and resolve
   parameter references against the deployment values. The router matches decoded paths after resolving dot segments.
   Check broad patterns against routes outside the scanned directory too.
 - Compare the removed listener settings with the root service. Identify clients or ingress rules that must change

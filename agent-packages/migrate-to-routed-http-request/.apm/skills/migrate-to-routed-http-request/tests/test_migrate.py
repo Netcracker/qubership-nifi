@@ -208,7 +208,7 @@ def test_cli_summary_distinguishes_skipped_processors_from_argument_errors(tmp_p
     args = [sys.executable, str(script), str(path), "--apply"]
     if invalid_id:
         args.extend(["--router-id", "invalid"])
-    result = subprocess.run(args, capture_output=True, text=True, timeout=15)
+    result = subprocess.run(args, check=False, capture_output=True, text=True, timeout=15)
     assert result.returncode == 2
     assert path.read_bytes() == original
     if invalid_id:

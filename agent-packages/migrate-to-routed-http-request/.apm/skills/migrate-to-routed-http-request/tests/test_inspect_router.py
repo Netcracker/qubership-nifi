@@ -58,8 +58,13 @@ def test_reads_root_router_and_installed_bundle(client, source, tmp_path, monkey
 
     inspect_router.main()
 
-    options = dict(pkcs12_filename="operator.pfx", pkcs12_password=password, verify=verify,
-                   timeout=20, allow_redirects=False)
+    options = {
+        "pkcs12_filename": "operator.pfx",
+        "pkcs12_password": password,
+        "verify": verify,
+        "timeout": 20,
+        "allow_redirects": False,
+    }
     assert client.call_args_list == [call(SERVICES, **options), call(PROCESSORS, **options)]
     assert json.loads(capsys.readouterr().out) == {
         "name": "DefaultStandardHttpRouterService", "instanceId": ROUTER["id"],
