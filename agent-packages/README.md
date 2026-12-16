@@ -53,6 +53,17 @@ See the
 [`adapt-nifi-flows-to-2-x` workflow](adapt-nifi-flows-to-2-x/.apm/skills/adapt-nifi-flows-to-2-x/SKILL.md)
 for the complete migration procedure and the manual review points.
 
+### `migrate-to-routed-http-request`
+
+Migrate standard `HandleHttpRequest` processors in exported flows to `HandleRoutedHttpRequest`.
+The skill uses the existing root `StandardHttpRouterService` named `DefaultStandardHttpRouterService`.
+It previews route conflicts and listener settings before writing changes.
+
+Use Python 3.10 or later and a directory of flow exports. The optional read-only NiFi check uses
+`requests-pkcs12` and client certificates.
+
+See the [HTTP migration workflow](migrate-to-routed-http-request/.apm/skills/migrate-to-routed-http-request/SKILL.md).
+
 ### `qubership-nifi-linters`
 
 Provides the `/lint <module-path>` prompt, which runs codespell, checkstyle, markdownlint,
