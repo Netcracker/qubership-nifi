@@ -1,7 +1,11 @@
 import codecs
+import errno
 import json
+import os
+import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from uuid import UUID
 
@@ -257,3 +261,201 @@ def test_queue_timeout_follows_referenced_context_map(tmp_path, scope, propertie
     assert request(result)["properties"]["request-queue-timeout"] == expected
     assert result["flowContents"]["controllerServices"] == root["controllerServices"]
     assert result["flowContents"]["processGroups"][0].get("controllerServices") == group.get("controllerServices")
+
+
+@pytest.mark.parametrize("failed_export", ["items", "orders"])
+@pytest.mark.parametrize("written", [0, 17], ids=["empty", "partial"])
+def test_failed_write_preserves_export_and_allows_retry(tmp_path, monkeypatch, failed_export, written):
+    paths = [tmp_path / "items.json", tmp_path / "orders.json"]
+    for path in paths:
+        path.write_text(json.dumps(snapshot("/" + path.stem)))
+    originals = {p: p.read_bytes() for p in paths}
+    create = tempfile.NamedTemporaryFile
+    pending = iter(paths)
+
+    def interrupt_write(*args, **kwargs):
+        staged = create(*args, **kwargs)
+        if next(pending).stem == failed_export:
+            write = staged.write
+
+            def fail(data):
+                write(data[:written])
+                raise OSError(errno.ENOSPC, "No space left on device")
+
+            staged.write = fail
+        return staged
+
+    with monkeypatch.context() as patch:
+        patch.setattr(tempfile, "NamedTemporaryFile", interrupt_write)
+        with pytest.raises(OSError) as failure:
+            migrate(tmp_path, apply=True)
+    assert failure.value.errno == errno.ENOSPC
+    assert set(tmp_path.iterdir()) == set(paths)
+    completed = {}
+    for path in paths:
+        content = path.read_bytes()
+        processor = request(json.loads(content))
+        if path.stem < failed_export:
+            assert processor["type"] == TARGET
+            completed[path] = content
+        else:
+            assert content == originals[path]
+    assert migrate(tmp_path, apply=True) == 0
+    for path in paths:
+        assert request(json.loads(path.read_bytes()))["type"] == TARGET
+    assert {p: p.read_bytes() for p in completed} == completed
+
+
+def test_replacement_keeps_export_permissions(tmp_path):
+    path = tmp_path / "orders.json"
+    path.write_text(json.dumps(snapshot()))
+    path.chmod(0o640)
+    mode = stat.S_IMODE(path.stat().st_mode)
+    assert migrate(path, apply=True) == 0
+    assert stat.S_IMODE(path.stat().st_mode) == mode
+
+
+def test_read_only_export_is_preserved_and_staged_file_removed(tmp_path, monkeypatch):
+    path = tmp_path / "orders.json"
+    original = json.dumps(snapshot()).encode()
+    path.write_bytes(original)
+    access = os.access
+
+    def deny_write(target, mode):
+        if target == path and mode == os.W_OK:
+            return False
+        return access(target, mode)
+
+    monkeypatch.setattr(os, "access", deny_write)
+    with pytest.raises(PermissionError) as failure:
+        migrate(path, apply=True)
+    assert str(path) in str(failure.value)
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_failed_replacement_cleans_up_staged_export(tmp_path, monkeypatch):
+    path = tmp_path / "orders.json"
+    original = json.dumps(snapshot()).encode()
+    path.write_bytes(original)
+
+    def block_replace(staged, destination):
+        assert staged.parent == destination.parent
+        assert request(json.loads(staged.read_bytes()))["type"] == TARGET
+        raise PermissionError(errno.EACCES, "Access denied", str(destination))
+
+    monkeypatch.setattr(Path, "replace", block_replace)
+    with pytest.raises(PermissionError) as failure:
+        migrate(path, apply=True)
+    assert failure.value.filename == str(path)
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_edit_after_scan_survives_apply(tmp_path, monkeypatch):
+    path = tmp_path / "orders.json"
+    path.write_text(json.dumps(snapshot()))
+    newer = json.dumps(snapshot("/new-route")).encode()
+    create = tempfile.NamedTemporaryFile
+
+    def edit_during_write(*args, **kwargs):
+        staged = create(*args, **kwargs)
+        path.write_bytes(newer)
+        return staged
+
+    monkeypatch.setattr(tempfile, "NamedTemporaryFile", edit_during_write)
+    with pytest.raises(ValueError, match="orders.json changed during the migration"):
+        migrate(path, apply=True)
+    assert path.read_bytes() == newer
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("apply", [False, True], ids=["preview", "apply"])
+@pytest.mark.parametrize("subdir,code", [("restricted", errno.EACCES), ("nested/blocked", errno.EIO)])
+def test_incomplete_route_scan_stops_before_writes(tmp_path, monkeypatch, apply, subdir, code):
+    blocked = tmp_path / subdir
+    blocked.mkdir(parents=True)
+    original = json.dumps(snapshot()).encode()
+    exports = [tmp_path / "orders.json", blocked / "duplicate.json"]
+    for path in exports:
+        path.write_bytes(original)
+    scan = os.scandir
+
+    def fail_listing(path):
+        if Path(path) == blocked:
+            raise OSError(code, os.strerror(code), str(blocked))
+        return scan(path)
+
+    monkeypatch.setattr(os, "scandir", fail_listing)
+    with pytest.raises(OSError) as failure:
+        migrate(tmp_path, apply=apply)
+    assert failure.value.errno == code
+    assert failure.value.filename == str(blocked)
+    for path in exports:
+        assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("content,detail", [
+    pytest.param(b"{\n", "line 2 column 1", id="malformed-json"),
+    pytest.param(bytes([255]), "byte 0xff", id="invalid-utf8"),
+])
+@pytest.mark.parametrize("apply", [False, True], ids=["preview", "apply"])
+def test_cli_reports_broken_export_before_writing_any_files(tmp_path, content, detail, apply):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "migrate.py"
+    eligible = tmp_path / "items.json"
+    original = json.dumps(snapshot()).encode()
+    eligible.write_bytes(original)
+    broken = tmp_path / "nested" / "broken.json"
+    broken.parent.mkdir()
+    broken.write_bytes(content)
+    args = [sys.executable, str(script), str(tmp_path)]
+    if apply:
+        args.append("--apply")
+    result = subprocess.run(args, check=False, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 1
+    assert str(broken) in result.stderr
+    assert detail in result.stderr
+    assert eligible.read_bytes() == original
+    assert broken.read_bytes() == content
+
+
+@pytest.mark.parametrize("key,value", [
+    ("multipart-request-max-size", "5 MB"),
+    ("multipart-read-buffer-size", "128 KB"),
+    ("parameters-to-attributes", "orderId,region"),
+])
+def test_legacy_property_keeps_its_value(tmp_path, key, value):
+    data = snapshot()
+    request(data)["properties"][key] = value
+    path = tmp_path / "orders.json"
+    path.write_text(json.dumps(data))
+    assert migrate(path, apply=True) == 0
+    assert request(json.loads(path.read_bytes()))["properties"][key] == value
+
+
+@pytest.mark.parametrize("split", [False, True], ids=["one-export", "separate-exports"])
+@pytest.mark.parametrize("count", [16, 32])
+def test_duplicate_report_names_each_participant_once(tmp_path, capsys, split, count):
+    existing = snapshot("/health")
+    request(existing)["identifier"] = "registered"
+    path = tmp_path / "registered.json"
+    path.write_text(json.dumps(existing))
+    assert migrate(path, apply=True) == 0
+    capsys.readouterr()
+
+    candidates = [dict(request(snapshot("/health")), identifier=f"candidate-{i}") for i in range(count)]
+    if split:
+        for processor in candidates:
+            path = tmp_path / (processor["identifier"] + ".json")
+            path.write_text(json.dumps({"flowContents": {"processors": [processor]}}))
+    else:
+        (tmp_path / "candidates.json").write_text(json.dumps({"flowContents": {"processors": candidates}}))
+
+    assert migrate(tmp_path) == 2
+    output = capsys.readouterr().out
+    assert output.count("(registered)") == 1
+    for processor in candidates:
+        assert output.count(f"({processor['identifier']})") == 1
+    assert output.count("SKIP ") == count
+    assert "duplicate route '/health'" in output
+    assert output.splitlines()[-1] == f"Would migrate 0 processors in 0 files, skipped {count}"

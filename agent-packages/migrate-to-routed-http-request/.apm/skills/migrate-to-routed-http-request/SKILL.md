@@ -82,6 +82,11 @@ python scripts/migrate.py nifi
 When the script prints a migration summary and exits with code 2, it skipped the processors marked `SKIP`.
 With `--apply`, it still migrated eligible processors. A usage error also returns 2, but prints no summary
 and leaves all files unchanged. Correct the arguments and rerun the command in that case.
+
+A directory scan or JSON error stops the migration before any writes. Each export is replaced atomically.
+If a write fails or an export changes during the run, earlier replacements remain in place. Resolve the error
+and preview the directory again before retrying.
+
 Check that the second preview proposes zero edits. Inspect the diff for unrelated formatting changes,
 especially in files that mix JSON layouts. Confirm each router ID resolves through
 `externalControllerServices` and each response processor still shares the original context map.

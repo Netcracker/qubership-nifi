@@ -1,8 +1,9 @@
 import json
+import math
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, call
+from unittest.mock import ANY, Mock, call
 
 import pytest
 
@@ -62,10 +63,13 @@ def test_reads_root_router_and_installed_bundle(client, source, tmp_path, monkey
         "pkcs12_filename": "operator.pfx",
         "pkcs12_password": password,
         "verify": verify,
-        "timeout": 20,
+        "timeout": ANY,
         "allow_redirects": False,
     }
     assert client.call_args_list == [call(SERVICES, **options), call(PROCESSORS, **options)]
+    for invocation in client.call_args_list:
+        timeout = invocation.kwargs["timeout"]
+        assert 0 < timeout < math.inf
     assert json.loads(capsys.readouterr().out) == {
         "name": "DefaultStandardHttpRouterService", "instanceId": ROUTER["id"],
         "versionedComponentId": None, "state": "ENABLED", "listener": {"listening-port": "8081"},

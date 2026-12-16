@@ -2,9 +2,13 @@
 
 import argparse
 import codecs
+import fnmatch
 import json
+import os
+import shutil
 import sys
-from collections import defaultdict
+import tempfile
+from collections import Counter, defaultdict
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -104,13 +108,29 @@ def convert(processor, ref, services):
     }
 
 
+def export_paths(root):
+    if root.is_file():
+        yield root
+        return
+
+    def fail_scan(error):
+        raise error
+
+    # A skipped subtree could contain a processor that already owns a route.
+    for folder, _, names in os.walk(root, onerror=fail_scan):
+        for name in fnmatch.filter(names, "*.json"):
+            yield Path(folder) / name
+
+
 def snapshots(root):
-    paths = [root] if root.is_file() else sorted(root.rglob("*.json"))
-    for path in paths:
+    for path in sorted(export_paths(root)):
         if path.is_symlink():
             continue
         raw = path.read_bytes()
-        data = json.loads(raw.decode("utf-8-sig"))
+        try:
+            data = json.loads(raw.decode("utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ValueError(f"Invalid JSON in {path} - {error}") from error
         if isinstance(data, dict) and isinstance(data.get("flowContents"), dict):
             yield path, raw, data
 
@@ -126,10 +146,28 @@ def render(raw, data):
     return result.encode("utf-8-sig" if raw.startswith(codecs.BOM_UTF8) else "utf-8")
 
 
+def replace_export(path, original, output):
+    staged = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as temporary:
+            staged = Path(temporary.name)
+            temporary.write(output)
+        if not os.access(path, os.W_OK):
+            raise PermissionError(f"Cannot write to {path}")
+        shutil.copymode(path, staged)
+        if path.read_bytes() != original:
+            raise ValueError(f"{path} changed during the migration")
+        staged.replace(path)
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
+
+
 def migrate(root, apply=False, router_id=None):
     # Share one new external reference across the snapshots in this run.
     router_id = str(router_id or uuid4())
-    routes = defaultdict(list)
+    route_counts = Counter()
+    existing_routes = defaultdict(list)
     candidates = defaultdict(list)
     originals = {}
     for path, raw, data in snapshots(root):
@@ -150,7 +188,9 @@ def migrate(root, apply=False, router_id=None):
                     candidates[path].append((p, label, route))
                     originals[path] = raw, data
                 if route and route.strip():
-                    routes[route].append(label)
+                    route_counts[route] += 1
+                    if kind == TARGET:
+                        existing_routes[route].append(label)
 
     changes = {}
     changed = skipped = 0
@@ -167,8 +207,10 @@ def migrate(root, apply=False, router_id=None):
             try:
                 if not route or not route.strip():
                     raise ValueError("missing Allowed Paths, ask for a route")
-                if len(routes[route]) > 1:
-                    raise ValueError(f"duplicate route {route!r} shared by {routes[route]}")
+                if route_counts[route] > 1:
+                    for peer in existing_routes.pop(route, ()):
+                        print(f"EXISTING {peer} - duplicate route {route!r}")
+                    raise ValueError(f"duplicate route {route!r}")
                 ref = router_reference(data, router_id)
                 convert(processor, ref, services)
             except ValueError as error:
@@ -184,9 +226,7 @@ def migrate(root, apply=False, router_id=None):
             changes[path] = render(raw, data)
     if apply:
         for path, output in changes.items():
-            if path.read_bytes() != originals[path][0]:
-                raise ValueError(f"{path} changed during the migration")
-            path.write_bytes(output)
+            replace_export(path, originals[path][0], output)
     print(f"{'Migrated' if apply else 'Would migrate'} {changed} processors in {len(changes)} files, skipped {skipped}")
     return 2 if skipped else 0
 

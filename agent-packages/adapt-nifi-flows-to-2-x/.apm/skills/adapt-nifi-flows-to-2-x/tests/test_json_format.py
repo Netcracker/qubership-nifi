@@ -2,7 +2,6 @@ import pytest
 from json_format import (
     DEFAULT_INDENT,
     WARN_COLON,
-    WARN_EMPTY,
     WARN_FIXED_SPACE,
     JsonFormat,
     detect_format,
@@ -209,10 +208,15 @@ def test_spaced_colon_warns_and_approximates():
     assert fmt.warnings == (WARN_COLON,)
 
 
-def test_spaced_empty_containers_warn_and_approximate():
-    fmt = detect_format('{"a":{ },"b":[ ]}')
-    assert fmt.warnings == (WARN_EMPTY,)
-    assert dumps({"a": {}, "b": []}, fmt) == '{"a":{},"b":[]}'
+@pytest.mark.parametrize("source,expected", [
+    pytest.param('{"a":{ }}', '{"a":{}}', id="empty-object"),
+    pytest.param('{"a":[ ]}', '{"a":[]}', id="empty-array"),
+    pytest.param('{"a":{ },"b":[ ]}', '{"a":{},"b":[]}', id="both-containers"),
+])
+def test_spaced_empty_containers_warn_and_approximate(source, expected):
+    fmt = detect_format(source)
+    assert fmt.warnings == ("removing spaces inside empty objects and arrays",)
+    assert reformat(source) == expected
 
 
 def test_jackson_default_warns_twice_and_stays_expanded():
