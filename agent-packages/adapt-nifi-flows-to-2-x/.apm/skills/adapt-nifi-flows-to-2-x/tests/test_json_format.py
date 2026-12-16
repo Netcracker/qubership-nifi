@@ -376,3 +376,9 @@ def test_inline_objects_in_expanded_array_are_normalized():
     assert reformat(content) == (
         '{\n  "a": [\n    {\n      "b": 1\n    },\n    {\n      "b": 2\n    }\n  ]\n}'
     )
+
+
+def test_space_before_colon_warns_without_promising_a_space_after_it():
+    fmt = detect_format('{"a" :1}')
+    assert fmt.warnings == ("removing spaces before colons",)
+    assert dumps({"a": 1}, fmt) == '{"a":1}'
