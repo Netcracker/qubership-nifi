@@ -192,6 +192,11 @@ def migrate(root, apply=False, router_id=None):
                     if kind == TARGET:
                         existing_routes[route].append(label)
 
+    for route, owners in existing_routes.items():
+        if route_counts[route] > 1:
+            for owner in owners:
+                print(f"EXISTING {owner} - duplicate route {route!r}")
+
     changes = {}
     changed = skipped = 0
     for path, entries in candidates.items():
@@ -201,6 +206,11 @@ def migrate(root, apply=False, router_id=None):
             for group in groups(data["flowContents"])
             for service in group.get("controllerServices", [])
         }
+        router_error = None
+        try:
+            ref = router_reference(data, router_id)
+        except ValueError as error:
+            router_error = str(error)
         modified = False
         for processor, label, route in entries:
             old = processor.get("properties") or {}
@@ -208,10 +218,9 @@ def migrate(root, apply=False, router_id=None):
                 if not route or not route.strip():
                     raise ValueError("missing Allowed Paths, ask for a route")
                 if route_counts[route] > 1:
-                    for peer in existing_routes.pop(route, ()):
-                        print(f"EXISTING {peer} - duplicate route {route!r}")
                     raise ValueError(f"duplicate route {route!r}")
-                ref = router_reference(data, router_id)
+                if router_error is not None:
+                    raise ValueError(router_error)
                 convert(processor, ref, services)
             except ValueError as error:
                 print(f"SKIP {label} - {error}")

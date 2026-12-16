@@ -12,6 +12,8 @@ from uuid import UUID
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import migrate as migration
+from json_format import reformat
 from migrate import migrate
 
 SOURCE = "org.apache.nifi.processors.standard.HandleHttpRequest"
@@ -32,6 +34,17 @@ def snapshot(route="/orders(/.*)?"):
 
 def request(data):
     return data["flowContents"]["processGroups"][0]["processors"][0]
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "DELETE", "HEAD", "OPTIONS"])
+@pytest.mark.parametrize("value", ["true", "false"])
+def test_allowed_method_keeps_its_value(tmp_path, method, value):
+    data = snapshot()
+    request(data)["properties"][f"Allow {method}"] = value
+    path = tmp_path / "orders.json"
+    path.write_text(json.dumps(data))
+    assert migrate(path, apply=True) == 0
+    assert request(json.loads(path.read_bytes()))["properties"][f"allow-{method.lower()}"] == value
 
 
 @pytest.mark.parametrize("queue", ["Container Queue Size", "container-queue-size"])
@@ -136,6 +149,35 @@ def test_identical_routes_in_different_files_remain_unchanged(tmp_path, existing
     assert (original_route.read_bytes(), competing.read_bytes()) == originals
 
 
+@pytest.mark.parametrize("apply", [False, True], ids=["preview", "apply"])
+@pytest.mark.parametrize("unrelated", [False, True], ids=["routed-only", "with-legacy"])
+def test_duplicate_existing_routes_report_each_owner_without_skips(tmp_path, capsys, apply, unrelated):
+    originals = {}
+    router = "6b823278-539c-499c-a0d3-2a426a8e5008"
+    for name in ("a", "b"):
+        path = tmp_path / f"{name}.json"
+        data = snapshot("/orders")
+        request(data)["identifier"] = name
+        path.write_text(json.dumps(data))
+        assert migrate(path, apply=True, router_id=router) == 0
+        originals[path] = path.read_bytes()
+    capsys.readouterr()
+    other = tmp_path / "other.json"
+    if unrelated:
+        other.write_text(json.dumps(snapshot("/other")))
+
+    assert migrate(tmp_path, apply=apply, router_id=router) == 0
+    lines = capsys.readouterr().out.splitlines()
+    for path, original in originals.items():
+        assert lines.count(f"EXISTING {path} / Receive orders ({path.stem}) - duplicate route '/orders'") == 1
+        assert path.read_bytes() == original
+    count = int(unrelated)
+    verb = "Migrated" if apply else "Would migrate"
+    assert lines[-1] == f"{verb} {count} processors in {count} files, skipped 0"
+    if unrelated:
+        assert request(json.loads(other.read_bytes()))["type"] == (TARGET if apply else SOURCE)
+
+
 @pytest.mark.parametrize("live_id", [None, "6b823278-539c-499c-a0d3-2a426a8e5008"])
 def test_new_references_share_one_router_id_across_exports(tmp_path, live_id):
     files = [tmp_path / "orders.json", tmp_path / "items.json"]
@@ -203,6 +245,50 @@ def test_conflict_preserves_export_and_reports_reason(tmp_path, conflict, reason
     assert path.read_bytes() == original
 
 
+@pytest.mark.parametrize("nested", [False, True], ids=["direct", "nested"])
+@pytest.mark.parametrize("count", [16, 32])
+@pytest.mark.parametrize("conflict", [False, True], ids=["available", "conflict"])
+def test_router_validation_scales_with_groups(tmp_path, monkeypatch, capsys, nested, count, conflict):
+    children = [snapshot(f"/api/{i}")["flowContents"]["processGroups"][0] for i in range(count)]
+    for i, child in enumerate(children):
+        child["processors"][0]["identifier"] = str(i)
+    root = {"processGroups": [{"processGroups": children}] if nested else children}
+    if conflict:
+        children[-1]["controllerServices"] = [{"identifier": "local", "name": ROUTER}]
+    path = tmp_path / "export.json"
+    original = json.dumps({"flowContents": root}).encode()
+    path.write_bytes(original)
+    visits = 0
+    groups = migration.groups
+
+    def count_visits(group):
+        nonlocal visits
+        visits += 1
+        yield from groups(group)
+
+    monkeypatch.setattr(migration, "groups", count_visits)
+    assert migrate(path, apply=True) == (2 if conflict else 0)
+    assert visits <= 3 * (count + 1 + int(nested))
+    lines = capsys.readouterr().out.splitlines()
+    if conflict:
+        assert path.read_bytes() == original
+        for i in range(count):
+            assert f"SKIP {path} / Receive orders ({i}) - local controller service conflicts with {ROUTER}" in lines
+    else:
+        assert lines[-1] == f"Migrated {count} processors in 1 files, skipped 0"
+
+
+def test_cli_uses_live_router_id_for_processor_and_external_reference(tmp_path):
+    script = Path(__file__).resolve().parents[1] / "scripts" / "migrate.py"
+    path = tmp_path / "orders.json"
+    path.write_text(json.dumps(snapshot()))
+    live = "6b823278-539c-499c-a0d3-2a426a8e5008"
+    subprocess.run([sys.executable, str(script), str(path), "--router-id", live, "--apply"], check=True, timeout=15)
+    result = json.loads(path.read_bytes())
+    assert request(result)["properties"]["http-router-service"] == live
+    assert result["externalControllerServices"] == {live: {"identifier": live, "name": ROUTER}}
+
+
 @pytest.mark.parametrize("invalid_id", [pytest.param(True, id="usage-error"), pytest.param(False, id="skipped")])
 def test_cli_summary_distinguishes_skipped_processors_from_argument_errors(tmp_path, invalid_id):
     script = Path(__file__).resolve().parents[1] / "scripts" / "migrate.py"
@@ -221,6 +307,14 @@ def test_cli_summary_distinguishes_skipped_processors_from_argument_errors(tmp_p
     else:
         assert "ask for a route" in result.stdout
         assert "Migrated 0 processors in 0 files, skipped 1" in result.stdout
+
+
+@pytest.mark.parametrize("content,expected", [
+    ('{"a":1, "b": 2, "c": 3}', '{"a": 1, "b": 2, "c": 3}'),
+    ('{"a":1,"b":2, "c":3, "d":4}', '{"a":1, "b":2, "c":3, "d":4}'),
+], ids=["colon", "comma"])
+def test_compact_json_uses_most_frequent_separator(content, expected):
+    assert reformat(content) == expected
 
 
 @pytest.mark.parametrize("separator,expected", [(" :", ":"), (" : ", ": ")], ids=["before", "both-sides"])
