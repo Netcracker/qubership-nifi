@@ -151,7 +151,6 @@ func TestBranchRequestErrors(t *testing.T) {
 		{"wrong-token", `{"namespace":"orders-dev"}`, unauthenticated},
 		{"service-token", `{"namespace":"../orders"}`, invalidRequest},
 		{"service-token", `{"namespace":"orders","sourceBranch":"refs/heads/main"}`, invalidRequest},
-		{"service-token", `{"namespace":"orders","repository":"https://elsewhere/repo"}`, invalidRequest},
 		{"service-token", `{"namespace":"orders"}{}`, invalidRequest},
 	} {
 		response := callBranches(t, app, tt.token, tt.body)
@@ -163,7 +162,7 @@ func TestBranchRequestErrors(t *testing.T) {
 	}
 }
 
-func TestBranchRequestRejectsNullOptionalField(t *testing.T) {
+func TestBranchRequestRejectsRepositoryOverrideAndNullSourceBranch(t *testing.T) {
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("invalid request reached the provider via %s %s", r.Method, r.URL.Path)
 		writeProviderResponse(t, w, fmt.Sprintf(`{"commit":{"sha":%q}}`, sourceSHA))
@@ -173,10 +172,16 @@ func TestBranchRequestRejectsNullOptionalField(t *testing.T) {
 	branches := service.NewBranches("github", "owner/repo", gitprovider.NewGitHub(provider.URL, "git-token"))
 	RegisterBranchRoutes(app, branches, "service-token")
 
-	for _, field := range []string{"repository", "sourceBranch"} {
-		t.Run(field, func(t *testing.T) {
-			body := fmt.Sprintf(`{"namespace":"orders-dev",%q:null}`, field)
-			response := callBranches(t, app, "service-token", body)
+	for _, tt := range []struct {
+		name string
+		body string
+	}{
+		{"repository override", `{"namespace":"orders-dev","repository":"owner/other"}`},
+		{"null repository", `{"namespace":"orders-dev","repository":null}`},
+		{"null source branch", `{"namespace":"orders-dev","sourceBranch":null}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			response := callBranches(t, app, "service-token", tt.body)
 			var result apiError
 			err := json.NewDecoder(response.Body).Decode(&result)
 			if err != nil || response.StatusCode != http.StatusBadRequest || result.Code != "INVALID_REQUEST" {
@@ -187,7 +192,7 @@ func TestBranchRequestRejectsNullOptionalField(t *testing.T) {
 }
 
 func TestBranchCreatedConcurrentlyDuringMissingSourceLookup(t *testing.T) {
-	const repository = "owner/override"
+	const repository = "owner/configured"
 	const target = "nifi-orders-dev"
 	const source = "missing-source"
 
@@ -212,10 +217,10 @@ func TestBranchCreatedConcurrentlyDuringMissingSourceLookup(t *testing.T) {
 	}))
 	defer provider.Close()
 	app := fiber.New()
-	branches := service.NewBranches("github", "owner/default", gitprovider.NewGitHub(provider.URL, "git-token"))
+	branches := service.NewBranches("github", repository, gitprovider.NewGitHub(provider.URL, "git-token"))
 	RegisterBranchRoutes(app, branches, "service-token")
 
-	body := fmt.Sprintf(`{"namespace":"orders-dev","repository":%q,"sourceBranch":%q}`, repository, source)
+	body := fmt.Sprintf(`{"namespace":"orders-dev","sourceBranch":%q}`, source)
 	response := callBranches(t, app, "service-token", body)
 	var result entity.BranchResponse
 	err := json.NewDecoder(response.Body).Decode(&result)

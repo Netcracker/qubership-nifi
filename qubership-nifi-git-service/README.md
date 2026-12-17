@@ -19,7 +19,7 @@ Run `go run ./cmd/qubership-nifi-git-service` from this directory with Go 1.26.5
 | --- | --- |
 | `GIT_PROVIDER` | `github` or `gitlab`. |
 | `GIT_API_URL` | HTTPS API base, such as `https://api.github.com`, `https://github.example.com/api/v3`, or `https://gitlab.example.com/api/v4`. |
-| `GIT_DEFAULT_REPOSITORY` | Full repository path, such as `owner/repo` for GitHub or `group/subgroup/project` for GitLab. |
+| `GIT_DEFAULT_REPOSITORY` | Target repository for this deployment, such as `owner/repo` for GitHub or `group/subgroup/project` for GitLab. |
 | `GIT_TOKEN` | Git provider token with permission to read the repository and create branches. |
 | `SERVICE_TOKEN` | Bearer token that clients send to this service. |
 | `LISTEN_ADDR` | Optional listen address. Defaults to `:8080`. |
@@ -34,8 +34,9 @@ and `Authorization: Bearer <service-token>`. Example body:
 The service creates `nifi-orders-dev` and returns HTTP 201. If the branch
 already exists, it returns HTTP 200 with the observed tip SHA. The optional
 `sourceBranch` defaults to `main` for GitHub and `master` for GitLab when
-creating a branch. The optional `repository` overrides the configured repository
-on the same Git instance.
+creating a branch. Every request uses the repository set by
+`GIT_DEFAULT_REPOSITORY`. Sending a `repository` field returns HTTP 400
+with `INVALID_REQUEST`.
 
 Run `go test ./...` to test the service.
 

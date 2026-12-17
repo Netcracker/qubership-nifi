@@ -21,7 +21,6 @@ import (
 
 type branchRequestBody struct {
 	Namespace    string         `json:"namespace"`
-	Repository   optionalString `json:"repository"`
 	SourceBranch optionalString `json:"sourceBranch"`
 }
 
@@ -83,7 +82,6 @@ func createBranch(branches service.Branches, serviceToken string) fiber.Handler 
 		defer cancel()
 		result, err := branches.Ensure(ctx, entity.BranchRequest{
 			Namespace:    body.Namespace,
-			Repository:   body.Repository.value,
 			SourceBranch: body.SourceBranch.value,
 		})
 		if err != nil {

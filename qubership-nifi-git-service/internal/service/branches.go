@@ -14,10 +14,10 @@ type GitProvider interface {
 }
 
 type Branches struct {
-	providerName      string
-	defaultRepository string
-	defaultSource     string
-	git               GitProvider
+	providerName  string
+	repository    string
+	defaultSource string
+	git           GitProvider
 }
 
 func NewBranches(provider, repository string, git GitProvider) Branches {
@@ -25,17 +25,14 @@ func NewBranches(provider, repository string, git GitProvider) Branches {
 	if provider == "gitlab" {
 		source = "master"
 	}
-	return Branches{providerName: provider, defaultRepository: repository, defaultSource: source, git: git}
+	return Branches{providerName: provider, repository: repository, defaultSource: source, git: git}
 }
 
 func (s Branches) Ensure(ctx context.Context, request entity.BranchRequest) (entity.BranchResponse, error) {
 	target := entity.BranchResponse{
 		Provider:   s.providerName,
-		Repository: s.defaultRepository,
+		Repository: s.repository,
 		BranchName: "nifi-" + request.Namespace,
-	}
-	if request.Repository != nil {
-		target.Repository = *request.Repository
 	}
 	source := s.defaultSource
 	if request.SourceBranch != nil {

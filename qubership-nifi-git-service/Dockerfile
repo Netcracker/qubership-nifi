@@ -14,5 +14,6 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=readonly -trim
 FROM ghcr.io/netcracker/qubership-core-base:alpine-2.6.2@sha256:e8f95ea40d06ac086ab2e378d610ffd1e8df1c79bbd475af299800551de7a766
 COPY --chown=10001:0 --chmod=555 --from=builder /out/qubership-nifi-git-service /app/qubership-nifi-git-service
 COPY --chown=10001:0 --chmod=444 application.yaml /app/application.yaml
+USER 10001:0
 EXPOSE 8080
 CMD ["/app/qubership-nifi-git-service"]

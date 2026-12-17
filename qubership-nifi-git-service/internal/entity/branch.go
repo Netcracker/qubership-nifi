@@ -4,7 +4,6 @@ import "errors"
 
 type BranchRequest struct {
 	Namespace    string  `json:"namespace"`
-	Repository   *string `json:"repository"`
 	SourceBranch *string `json:"sourceBranch"`
 }
 
