@@ -2,9 +2,9 @@
 json_format.py  -  Detect and reproduce the textual formatting of a JSON document.
 
 Ported from the Java library in qubership-nifi-tools/qubership-nifi-tools-common,
-package org.qubership.nifi.tools.jsonformat. Rewriting a flow export through
-detect_format() and dumps() preserves the original layout, so the resulting diff
-holds only the edits that were actually made.
+package org.qubership.nifi.tools.jsonformat. The formatter preserves key order
+and approximates the original layout. Mixed layouts and unsupported spacing
+can produce changes outside the edited fields.
 
 The document is scanned once, left to right. The scan is string-aware: it tracks
 whether it is inside a string literal, honoring escape sequences, so that
@@ -14,15 +14,13 @@ observation wins ("dominant-wins"); a dimension that never occurs falls back to
 the default.
 
 Limitations:
-  - Only the dimensions json.dump can reproduce are detected: the indent unit,
-    colon and comma spacing, and the trailing newline.
-  - Line endings are neither detected nor reproduced. Git normalizes them, so
-    output is always written with LF and the caller's text-mode open() decides
-    what reaches the disk.
-  - Three Jackson layouts are detected but cannot be reproduced: a space before
-    the colon, fixed-space containers, and spaced empty containers. Each adds a
-    warning to the returned format and is written in the closest reproducible
-    form.
+  - The formatter uses the indent unit, colon and comma spacing, and trailing
+    newline to reproduce the layout.
+  - The formatter emits LF. The caller chooses the line endings when writing
+    the output.
+  - The formatter warns when a dominant style uses spaces before colons,
+    fixed-space containers, or spaced empty containers. It writes the closest
+    layout that json.dump supports.
   - One global style wins per dimension, so a document that mixes layouts from
     one node to the next is normalized onto the dominant one.
   - Scalars are rendered by Python, so a float is written as repr() gives it.
@@ -31,7 +29,6 @@ Limitations:
 
 import json
 from dataclasses import dataclass, field
-
 
 # ---------------------------------------------------------------------------
 # Format description
@@ -55,8 +52,8 @@ WARN_FIXED_SPACE = (
     'fixed-space containers ("[ 1, 2 ]") cannot be reproduced - '
     "writing the closest reproducible form"
 )
-WARN_COLON = 'a space before ":" ("a" : 1) cannot be reproduced - writing "a": 1'
-WARN_EMPTY = 'spaced empty containers ("{ }") cannot be reproduced - writing "{}"'
+WARN_COLON = 'removing spaces before colons'
+WARN_EMPTY = 'removing spaces inside empty objects and arrays'
 
 
 @dataclass(frozen=True)
@@ -64,7 +61,7 @@ class JsonFormat:
     """
     The textual formatting of a JSON document, as far as json.dump can reproduce it.
 
-    warnings lists the layouts that were detected but cannot be reproduced. It is
+    warnings lists unsupported dominant styles. It is
     excluded from equality: it describes a format rather than identifying one, so
     two documents laid out the same way compare equal even if only one warns.
     """

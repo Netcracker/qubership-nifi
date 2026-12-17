@@ -1,0 +1,4 @@
+name: migrate-to-routed-http-request
+version: 1.0.0
+description: Migrate HandleHttpRequest processors in NiFi flow exports to a shared HTTP router.
+author: Qubership
