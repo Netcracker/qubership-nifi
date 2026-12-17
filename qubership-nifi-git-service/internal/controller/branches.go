@@ -71,11 +71,11 @@ func createBranch(branches service.Branches, serviceToken string) fiber.Handler 
 			return writeBranchError(c, unauthenticated)
 		}
 
-		mediaType, _, _ := mime.ParseMediaType(c.Get(fiber.HeaderContentType))
+		mediaType, _, mediaTypeErr := mime.ParseMediaType(c.Get(fiber.HeaderContentType))
 		var body branchRequestBody
 		decoder := json.NewDecoder(bytes.NewReader(c.Body()))
 		decoder.DisallowUnknownFields()
-		if mediaType != "application/json" || decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF {
+		if mediaTypeErr != nil || mediaType != "application/json" || decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF {
 			return writeBranchError(c, invalidRequest)
 		}
 

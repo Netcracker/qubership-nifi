@@ -73,7 +73,11 @@ func (api gitAPI) request(ctx context.Context, operation, method, path string, b
 		logger.ErrorC(ctx, "Git provider %s request failed for %s (%T)", api.provider, operation, cause)
 		return err
 	}
-	defer response.Body.Close()
+	defer func() {
+		if closeErr := response.Body.Close(); closeErr != nil {
+			logger.WarnC(ctx, "Git provider %s failed to close response for %s (%T)", api.provider, operation, closeErr)
+		}
+	}()
 	status := response.StatusCode
 	if status/100 != 2 {
 		if method == http.MethodGet && status == http.StatusNotFound {
@@ -106,7 +110,10 @@ func upstreamFailure(response *http.Response) error {
 			return entity.ErrBranchForbidden
 		}
 	case http.StatusBadRequest, http.StatusUnprocessableEntity:
-		data, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
+		data, readErr := io.ReadAll(io.LimitReader(response.Body, 4096))
+		if readErr != nil {
+			return fmt.Errorf("read git API error response (HTTP %d): %w", status, readErr)
+		}
 		message := strings.ToLower(string(data))
 		for _, reason := range []string{"protected branch", "repository rule", "not allowed to create", "not allowed to push"} {
 			if strings.Contains(message, reason) {
@@ -114,7 +121,7 @@ func upstreamFailure(response *http.Response) error {
 			}
 		}
 	}
-	return fmt.Errorf("Git API returned HTTP %d: %w", status, entity.ErrGitProvider)
+	return fmt.Errorf("git API returned HTTP %d: %w", status, entity.ErrGitProvider)
 }
 
 func (api gitAPI) checkedSHA(ctx context.Context, operation, sha string, err error) (string, error) {
@@ -123,11 +130,11 @@ func (api gitAPI) checkedSHA(ctx context.Context, operation, sha string, err err
 	}
 	if len(sha) == 40 || len(sha) == 64 {
 		if strings.IndexFunc(sha, func(r rune) bool {
-			return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f')
+			return !strings.ContainsRune("0123456789abcdef", r)
 		}) == -1 {
 			return sha, nil
 		}
 	}
 	logger.ErrorC(ctx, "Git provider %s returned an invalid commit SHA for %s", api.provider, operation)
-	return "", errors.New("Git API did not return a full commit SHA")
+	return "", errors.New("git API did not return a full commit SHA")
 }

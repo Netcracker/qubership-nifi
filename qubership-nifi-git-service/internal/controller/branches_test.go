@@ -3,6 +3,7 @@ package controller
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -68,27 +69,18 @@ func TestBranchCreation(t *testing.T) {
 						w.WriteHeader(http.StatusNotFound)
 						return
 					}
-					fmt.Fprintf(w, `{"commit":{"sha":%q,"id":%q}}`, tt.wantSHA, tt.wantSHA)
+					writeProviderResponse(t, w, fmt.Sprintf(`{"commit":{"sha":%q,"id":%q}}`, tt.wantSHA, tt.wantSHA))
 				case r.Method == http.MethodGet && r.URL.EscapedPath() == tt.readBase+tt.source:
-					fmt.Fprintf(w, `{"commit":{"sha":%q,"id":%q}}`, sourceSHA, sourceSHA)
+					writeProviderResponse(t, w, fmt.Sprintf(`{"commit":{"sha":%q,"id":%q}}`, sourceSHA, sourceSHA))
 				case r.Method == http.MethodPost && r.URL.EscapedPath() == tt.createPath:
-					var body map[string]string
-					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-						t.Errorf("decode create body: %v", err)
-					}
-					if tt.provider == "github" && (body["ref"] != "refs/heads/"+target || body["sha"] != sourceSHA) {
-						t.Errorf("GitHub create body = %#v", body)
-					}
-					if tt.provider == "gitlab" && (body["branch"] != target || body["ref"] != sourceSHA) {
-						t.Errorf("GitLab create body = %#v", body)
-					}
+					assertCreateBranchRequest(t, r, tt.provider, target)
 					written.Store(true)
 					if tt.createError != 0 {
 						w.WriteHeader(tt.createError)
 						return
 					}
 					w.WriteHeader(http.StatusCreated)
-					fmt.Fprint(w, tt.createBody)
+					writeProviderResponse(t, w, tt.createBody)
 				default:
 					t.Errorf("unexpected provider request: %s %s", r.Method, r.URL.EscapedPath())
 					w.WriteHeader(http.StatusInternalServerError)
@@ -105,29 +97,46 @@ func TestBranchCreation(t *testing.T) {
 			app := fiber.New()
 			RegisterBranchRoutes(app, branches, "service-token")
 
-			response := callBranches(t, app, "service-token", `{"namespace":"orders-dev"}`)
-			var result entity.BranchResponse
-			if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
-				t.Fatal(err)
-			}
-			response.Body.Close()
 			want := entity.BranchResponse{
 				Provider: tt.provider, Repository: tt.repository, BranchName: target,
 				CommitSHA: tt.wantSHA, BranchCreated: tt.wantStatus == http.StatusCreated,
 			}
-			if response.StatusCode != tt.wantStatus || result != want {
-				t.Fatalf("got status %d, response %+v; want %d, %+v", response.StatusCode, result, tt.wantStatus, want)
-			}
+			response := callBranches(t, app, "service-token", `{"namespace":"orders-dev"}`)
+			assertBranchResponse(t, response, tt.wantStatus, want)
 
-			response = callBranches(t, app, "service-token", `{"namespace":"orders-dev","sourceBranch":"unused"}`)
-			defer response.Body.Close()
-			if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
-				t.Fatal(err)
-			}
-			if response.StatusCode != http.StatusOK || result.BranchCreated || result.CommitSHA != tt.wantSHA {
-				t.Fatalf("retry returned status %d, response %+v", response.StatusCode, result)
-			}
+			want.BranchCreated = false
+			retry := callBranches(t, app, "service-token", `{"namespace":"orders-dev","sourceBranch":"unused"}`)
+			assertBranchResponse(t, retry, http.StatusOK, want)
 		})
+	}
+}
+
+func assertCreateBranchRequest(t *testing.T, request *http.Request, provider, target string) {
+	t.Helper()
+	var body map[string]string
+	if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+		t.Errorf("decode create body: %v", err)
+		return
+	}
+	want := map[string]string{"ref": "refs/heads/" + target, "sha": sourceSHA}
+	if provider == "gitlab" {
+		want = map[string]string{"branch": target, "ref": sourceSHA}
+	}
+	for field, expected := range want {
+		if got := body[field]; got != expected {
+			t.Errorf("%s create request field %s = %q, want %q", provider, field, got, expected)
+		}
+	}
+}
+
+func assertBranchResponse(t *testing.T, response *http.Response, wantStatus int, want entity.BranchResponse) {
+	t.Helper()
+	var result entity.BranchResponse
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatalf("decode branch response: %v", err)
+	}
+	if response.StatusCode != wantStatus || result != want {
+		t.Fatalf("got status %d, response %+v; want %d, %+v", response.StatusCode, result, wantStatus, want)
 	}
 }
 
@@ -148,7 +157,6 @@ func TestBranchRequestErrors(t *testing.T) {
 		response := callBranches(t, app, tt.token, tt.body)
 		var result apiError
 		err := json.NewDecoder(response.Body).Decode(&result)
-		response.Body.Close()
 		if err != nil || response.StatusCode != tt.want.status || result.Code != tt.want.Code {
 			t.Errorf("body %q yielded %d, %+v, %v; want %d, %s", tt.body, response.StatusCode, result, err, tt.want.status, tt.want.Code)
 		}
@@ -158,7 +166,7 @@ func TestBranchRequestErrors(t *testing.T) {
 func TestBranchRequestRejectsNullOptionalField(t *testing.T) {
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("invalid request reached the provider via %s %s", r.Method, r.URL.Path)
-		fmt.Fprintf(w, `{"commit":{"sha":%q}}`, sourceSHA)
+		writeProviderResponse(t, w, fmt.Sprintf(`{"commit":{"sha":%q}}`, sourceSHA))
 	}))
 	defer provider.Close()
 	app := fiber.New()
@@ -169,7 +177,6 @@ func TestBranchRequestRejectsNullOptionalField(t *testing.T) {
 		t.Run(field, func(t *testing.T) {
 			body := fmt.Sprintf(`{"namespace":"orders-dev",%q:null}`, field)
 			response := callBranches(t, app, "service-token", body)
-			defer response.Body.Close()
 			var result apiError
 			err := json.NewDecoder(response.Body).Decode(&result)
 			if err != nil || response.StatusCode != http.StatusBadRequest || result.Code != "INVALID_REQUEST" {
@@ -192,7 +199,7 @@ func TestBranchCreatedConcurrentlyDuringMissingSourceLookup(t *testing.T) {
 				w.WriteHeader(http.StatusNotFound)
 				return
 			}
-			fmt.Fprintf(w, `{"commit":{"sha":%q}}`, concurrentSHA)
+			writeProviderResponse(t, w, fmt.Sprintf(`{"commit":{"sha":%q}}`, concurrentSHA))
 		case r.Method == http.MethodGet && r.URL.Path == "/repos/"+repository+"/branches/"+source:
 			targetCreated.Store(true)
 			w.WriteHeader(http.StatusNotFound)
@@ -210,7 +217,6 @@ func TestBranchCreatedConcurrentlyDuringMissingSourceLookup(t *testing.T) {
 
 	body := fmt.Sprintf(`{"namespace":"orders-dev","repository":%q,"sourceBranch":%q}`, repository, source)
 	response := callBranches(t, app, "service-token", body)
-	defer response.Body.Close()
 	var result entity.BranchResponse
 	err := json.NewDecoder(response.Body).Decode(&result)
 	want := entity.BranchResponse{
@@ -240,7 +246,7 @@ func TestBranchProviderErrors(t *testing.T) {
 				case r.Method == http.MethodPost && r.URL.Path == "/repos/owner/repo/git/refs":
 					w.WriteHeader(tt.writeStatus)
 				case tt.source && r.URL.Path == "/repos/owner/repo/branches/main":
-					fmt.Fprintf(w, `{"commit":{"sha":%q}}`, sourceSHA)
+					writeProviderResponse(t, w, fmt.Sprintf(`{"commit":{"sha":%q}}`, sourceSHA))
 				case tt.repository && r.URL.Path == "/repos/owner/repo":
 					w.WriteHeader(http.StatusOK)
 				default:
@@ -252,13 +258,19 @@ func TestBranchProviderErrors(t *testing.T) {
 			app := fiber.New()
 			RegisterBranchRoutes(app, branches, "service-token")
 			response := callBranches(t, app, "service-token", `{"namespace":"orders-dev"}`)
-			defer response.Body.Close()
 			var result apiError
 			err := json.NewDecoder(response.Body).Decode(&result)
 			if err != nil || response.StatusCode != tt.want.status || result.Code != tt.want.Code {
 				t.Fatalf("got status %d, response %+v, error %v; want %d, %s", response.StatusCode, result, err, tt.want.status, tt.want.Code)
 			}
 		})
+	}
+}
+
+func writeProviderResponse(t *testing.T, w http.ResponseWriter, body string) {
+	t.Helper()
+	if _, err := io.WriteString(w, body); err != nil {
+		t.Errorf("write Git provider response: %v", err)
 	}
 }
 
@@ -271,5 +283,10 @@ func callBranches(t *testing.T, app *fiber.App, token, body string) *http.Respon
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close branch response body: %v", err)
+		}
+	})
 	return response
 }

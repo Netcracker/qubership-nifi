@@ -21,6 +21,6 @@ var (
 	ErrRepositoryNotFound   = errors.New("repository not found")
 	ErrSourceBranchNotFound = errors.New("source branch not found")
 	ErrBranchForbidden      = errors.New("branch creation forbidden")
-	ErrGitNotFound          = errors.New("Git provider resource not found")
-	ErrGitProvider          = errors.New("Git provider did not confirm the result")
+	ErrGitNotFound          = errors.New("git provider resource not found")
+	ErrGitProvider          = errors.New("git provider did not confirm the result")
 )
