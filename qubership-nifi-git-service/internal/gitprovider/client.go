@@ -18,9 +18,9 @@ import (
 var logger = logging.GetLogger("gitprovider")
 
 const (
-	checkRepository = "check repository"
-	readBranch      = "read branch"
-	createBranch    = "create branch"
+	checkRepository = "checking the repository"
+	readBranch      = "reading the branch"
+	createBranch    = "creating the branch"
 )
 
 type gitAPI struct {
@@ -85,7 +85,7 @@ func (api gitAPI) request(ctx context.Context, operation, method, path string, b
 		} else {
 			logger.ErrorC(ctx, "Git provider %s returned HTTP %d for %s", api.provider, status, operation)
 		}
-		return upstreamFailure(response)
+		return api.upstreamFailure(operation, response)
 	}
 	if result == nil {
 		_, err = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
@@ -98,17 +98,23 @@ func (api gitAPI) request(ctx context.Context, operation, method, path string, b
 	return err
 }
 
-func upstreamFailure(response *http.Response) error {
+func (api gitAPI) upstreamFailure(operation string, response *http.Response) error {
 	status := response.StatusCode
 	switch status {
 	case http.StatusNotFound:
 		return entity.ErrGitNotFound
 	case http.StatusUnauthorized:
-		return entity.ErrBranchForbidden
+		return &entity.GitAuthenticationError{Operation: operation}
+	case http.StatusTooManyRequests:
+		return entity.ErrGitRateLimited
 	case http.StatusForbidden:
-		if response.Header.Get("X-RateLimit-Remaining") != "0" && response.Header.Get("Retry-After") == "" {
-			return entity.ErrBranchForbidden
+		if response.Header.Get("X-RateLimit-Remaining") == "0" || response.Header.Get("Retry-After") != "" {
+			return entity.ErrGitRateLimited
 		}
+		if api.provider == "github" && githubRateLimitMessage(response.Body) {
+			return entity.ErrGitRateLimited
+		}
+		return entity.ErrBranchForbidden
 	case http.StatusBadRequest, http.StatusUnprocessableEntity:
 		data, readErr := io.ReadAll(io.LimitReader(response.Body, 4096))
 		if readErr != nil {
@@ -122,6 +128,17 @@ func upstreamFailure(response *http.Response) error {
 		}
 	}
 	return fmt.Errorf("git API returned HTTP %d: %w", status, entity.ErrGitProvider)
+}
+
+func githubRateLimitMessage(body io.Reader) bool {
+	var response struct {
+		Message string `json:"message"`
+	}
+	if err := json.NewDecoder(io.LimitReader(body, 4096)).Decode(&response); err != nil {
+		return false
+	}
+	message := strings.ToLower(response.Message)
+	return strings.Contains(message, "secondary rate limit") || strings.Contains(message, "api rate limit exceeded")
 }
 
 func (api gitAPI) checkedSHA(ctx context.Context, operation, sha string, err error) (string, error) {

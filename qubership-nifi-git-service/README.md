@@ -38,6 +38,14 @@ creating a branch. Every request uses the repository set by
 `GIT_DEFAULT_REPOSITORY`. Sending a `repository` field returns HTTP 400
 with `INVALID_REQUEST`.
 
+Use the following branch naming rules.
+
+- `namespace` must contain 1 to 63 characters. Use lowercase ASCII letters,
+  digits, and hyphens. The first and last characters must be letters or digits.
+  For example, `orders-dev` is valid.
+- `sourceBranch` must be a short Git branch name of 1 to 1024 bytes, such as
+  `release/2026.12`. Omit the `refs/heads/` prefix.
+
 Run `go test ./...` to test the service.
 
 ## Run in Docker

@@ -69,7 +69,8 @@ func (s Branches) Ensure(ctx context.Context, request entity.BranchRequest) (ent
 		target.BranchCreated = true
 		return target, nil
 	}
-	if errors.Is(err, entity.ErrBranchForbidden) {
+	var authError *entity.GitAuthenticationError
+	if errors.As(err, &authError) || errors.Is(err, entity.ErrBranchForbidden) || errors.Is(err, entity.ErrGitRateLimited) {
 		return entity.BranchResponse{}, err
 	}
 	return s.confirmTarget(ctx, target, err)
@@ -78,6 +79,10 @@ func (s Branches) Ensure(ctx context.Context, request entity.BranchRequest) (ent
 func (s Branches) confirmTarget(ctx context.Context, target entity.BranchResponse, failure error) (entity.BranchResponse, error) {
 	sha, err := s.git.BranchSHA(ctx, target.Repository, target.BranchName)
 	if err != nil {
+		var authError *entity.GitAuthenticationError
+		if errors.As(err, &authError) || errors.Is(err, entity.ErrGitRateLimited) {
+			return entity.BranchResponse{}, err
+		}
 		return entity.BranchResponse{}, failure
 	}
 	target.CommitSHA = sha

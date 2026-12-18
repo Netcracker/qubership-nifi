@@ -49,6 +49,7 @@ type apiError struct {
 var (
 	logger             = logging.GetLogger("controller")
 	invalidRequest     = apiError{http.StatusBadRequest, "INVALID_REQUEST", "The request contains a missing or invalid field."}
+	invalidContentType = apiError{http.StatusBadRequest, "INVALID_REQUEST", "Set the Content-Type header to application/json."}
 	unauthenticated    = apiError{http.StatusUnauthorized, "UNAUTHENTICATED", "A valid service token is required."}
 	forbidden          = apiError{http.StatusForbidden, "BRANCH_CREATION_FORBIDDEN", "The configured Git credentials or repository rules forbid branch creation."}
 	repositoryNotFound = apiError{http.StatusNotFound, "REPOSITORY_NOT_FOUND", "The target repository could not be found."}
@@ -71,10 +72,14 @@ func createBranch(branches service.Branches, serviceToken string) fiber.Handler 
 		}
 
 		mediaType, _, mediaTypeErr := mime.ParseMediaType(c.Get(fiber.HeaderContentType))
+		if mediaTypeErr != nil || mediaType != "application/json" {
+			return writeBranchError(c, invalidContentType)
+		}
+
 		var body branchRequestBody
 		decoder := json.NewDecoder(bytes.NewReader(c.Body()))
 		decoder.DisallowUnknownFields()
-		if mediaTypeErr != nil || mediaType != "application/json" || decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF {
+		if decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF {
 			return writeBranchError(c, invalidRequest)
 		}
 
@@ -106,7 +111,15 @@ func writeBranchError(c *fiber.Ctx, failure apiError) error {
 }
 
 func branchError(err error) apiError {
+	var authError *entity.GitAuthenticationError
 	switch {
+	case errors.As(err, &authError):
+		return apiError{
+			status: http.StatusBadGateway,
+			Code:   "PROVIDER_AUTHENTICATION_FAILED",
+			Message: "The Git provider rejected the credentials while " + authError.Operation +
+				". Ask the service operator to check GIT_TOKEN.",
+		}
 	case errors.Is(err, entity.ErrInvalidBranchRequest):
 		return invalidRequest
 	case errors.Is(err, entity.ErrBranchForbidden):
