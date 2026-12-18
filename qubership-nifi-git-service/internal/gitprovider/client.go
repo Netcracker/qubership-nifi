@@ -21,6 +21,8 @@ const (
 	checkRepository = "checking the repository"
 	readBranch      = "reading the branch"
 	createBranch    = "creating the branch"
+	// Allow for base64 encoding and branch/SHA fields added to a 10 MiB flow.
+	maxGitResponseSize = 64 << 20
 )
 
 type gitAPI struct {
@@ -45,22 +47,31 @@ func newAPI(provider, baseURL, token string) gitAPI {
 }
 
 func (api gitAPI) request(ctx context.Context, operation, method, path string, body any, result any) error {
+	_, err := api.requestWithHeaders(ctx, operation, method, path, body, result)
+	return err
+}
+
+func (api gitAPI) requestWithHeaders(ctx context.Context, operation, method, path string, body any, result any) (http.Header, error) {
+	return api.requestWithAccept(ctx, operation, method, path, body, result, "application/json")
+}
+
+func (api gitAPI) requestWithAccept(ctx context.Context, operation, method, path string, body any, result any, accept string) (http.Header, error) {
 	var payload io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
 			logger.ErrorC(ctx, "Git provider %s failed to encode request for %s (%T)", api.provider, operation, err)
-			return err
+			return nil, err
 		}
 		payload = bytes.NewReader(data)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, api.baseURL+path, payload)
 	if err != nil {
 		logger.ErrorC(ctx, "Git provider %s failed to build request for %s (%T)", api.provider, operation, err)
-		return err
+		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+api.token)
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -71,7 +82,7 @@ func (api gitAPI) request(ctx context.Context, operation, method, path string, b
 			cause = err
 		}
 		logger.ErrorC(ctx, "Git provider %s request failed for %s (%T)", api.provider, operation, cause)
-		return err
+		return nil, err
 	}
 	defer func() {
 		if closeErr := response.Body.Close(); closeErr != nil {
@@ -80,22 +91,30 @@ func (api gitAPI) request(ctx context.Context, operation, method, path string, b
 	}()
 	status := response.StatusCode
 	if status/100 != 2 {
-		if method == http.MethodGet && status == http.StatusNotFound {
+		if (method == http.MethodGet || method == http.MethodHead) && status == http.StatusNotFound {
 			logger.DebugC(ctx, "Git provider %s returned HTTP %d for %s", api.provider, status, operation)
 		} else {
 			logger.ErrorC(ctx, "Git provider %s returned HTTP %d for %s", api.provider, status, operation)
 		}
-		return api.upstreamFailure(operation, response)
+		return response.Header, api.upstreamFailure(operation, response)
 	}
 	if result == nil {
 		_, err = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
 	} else {
-		err = json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(result)
+		data, readErr := io.ReadAll(io.LimitReader(response.Body, maxGitResponseSize+1))
+		switch {
+		case readErr != nil:
+			err = readErr
+		case len(data) > maxGitResponseSize:
+			err = entity.ErrGitProvider
+		default:
+			err = json.Unmarshal(data, result)
+		}
 	}
 	if err != nil {
 		logger.ErrorC(ctx, "Git provider %s failed to read HTTP %d response for %s (%T)", api.provider, status, operation, err)
 	}
-	return err
+	return response.Header, err
 }
 
 func (api gitAPI) upstreamFailure(operation string, response *http.Response) error {
@@ -108,10 +127,10 @@ func (api gitAPI) upstreamFailure(operation string, response *http.Response) err
 	case http.StatusTooManyRequests:
 		return entity.ErrGitRateLimited
 	case http.StatusForbidden:
-		if response.Header.Get("X-RateLimit-Remaining") == "0" || response.Header.Get("Retry-After") != "" {
+		if response.Header.Get("X-RateLimit-Remaining") == "0" || response.Header.Get("RateLimit-Remaining") == "0" || response.Header.Get("Retry-After") != "" {
 			return entity.ErrGitRateLimited
 		}
-		if api.provider == "github" && githubRateLimitMessage(response.Body) {
+		if rateLimitMessage(response.Body) {
 			return entity.ErrGitRateLimited
 		}
 		return entity.ErrBranchForbidden
@@ -127,10 +146,10 @@ func (api gitAPI) upstreamFailure(operation string, response *http.Response) err
 			}
 		}
 	}
-	return fmt.Errorf("git API returned HTTP %d: %w", status, entity.ErrGitProvider)
+	return &entity.GitHTTPError{Status: status}
 }
 
-func githubRateLimitMessage(body io.Reader) bool {
+func rateLimitMessage(body io.Reader) bool {
 	var response struct {
 		Message string `json:"message"`
 	}
@@ -138,19 +157,15 @@ func githubRateLimitMessage(body io.Reader) bool {
 		return false
 	}
 	message := strings.ToLower(response.Message)
-	return strings.Contains(message, "secondary rate limit") || strings.Contains(message, "api rate limit exceeded")
+	return strings.Contains(message, "secondary rate limit") || strings.Contains(message, "api rate limit exceeded") || strings.Contains(message, "rate limit exceeded")
 }
 
 func (api gitAPI) checkedSHA(ctx context.Context, operation, sha string, err error) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(sha) == 40 || len(sha) == 64 {
-		if strings.IndexFunc(sha, func(r rune) bool {
-			return !strings.ContainsRune("0123456789abcdef", r)
-		}) == -1 {
-			return sha, nil
-		}
+	if entity.ValidGitSHA(sha) {
+		return sha, nil
 	}
 	logger.ErrorC(ctx, "Git provider %s returned an invalid commit SHA for %s", api.provider, operation)
 	return "", errors.New("git API did not return a full commit SHA")

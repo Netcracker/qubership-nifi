@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -559,4 +560,34 @@ func callBranchesWithContentType(t *testing.T, app *fiber.App, token, contentTyp
 		}
 	})
 	return response
+}
+
+func TestBranchRequestBodyLimit(t *testing.T) {
+	app := fiber.New(fiber.Config{BodyLimit: 10 << 20, ErrorHandler: APIErrorHandler})
+	RegisterBranchRoutes(app, service.NewBranches("github", "owner/repo", nil), "service-token")
+	const prefix = `{"namespace":"orders-dev","sourceBranch":"`
+	const suffix = `"}`
+	body := prefix + strings.Repeat("x", (8<<10)-len(prefix)-len(suffix)+1) + suffix
+	for _, token := range []string{"service-token", "wrong-token"} {
+		t.Run(token, func(t *testing.T) {
+			response := callBranches(t, app, token, body)
+			if response.StatusCode != http.StatusRequestEntityTooLarge {
+				t.Errorf("branch request size %d, token %q: HTTP %d, want 413", len(body), token, response.StatusCode)
+			}
+		})
+	}
+	t.Run("compressed body", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodPost, "/api/v1/branches", bytes.NewReader(gzipBody(t, body)))
+		request.Header.Set("Authorization", "Bearer service-token")
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Content-Encoding", "gzip")
+		response, err := app.Test(request, -1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if response.StatusCode != http.StatusRequestEntityTooLarge {
+			t.Errorf("branch decoded body size %d: HTTP %d, want 413", len(body), response.StatusCode)
+		}
+	})
 }

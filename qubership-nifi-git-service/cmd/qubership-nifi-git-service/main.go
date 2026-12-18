@@ -9,6 +9,7 @@ import (
 
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/config"
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/controller"
+	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/gitprovider"
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/service"
 	"github.com/gofiber/fiber/v2"
@@ -39,20 +40,22 @@ func run() error {
 	ctxmanager.Register(baseproviders.Get())
 	serviceloader.Register(1, &security.DummyFiberServerSecurityMiddleware{})
 	app, err := fiberserver.New(fiber.Config{
-		BodyLimit:    8 << 10,
+		BodyLimit:    entity.MaxFlowSize,
+		ErrorHandler: controller.APIErrorHandler,
 		ReadTimeout:  40 * time.Second,
 		WriteTimeout: 40 * time.Second,
 	}).Process()
 	if err != nil {
 		return err
 	}
-	var git service.GitProvider
+	var git service.FlowGitProvider
 	if cfg.Provider == "github" {
 		git = gitprovider.NewGitHub(cfg.APIURL, cfg.GitToken)
 	} else {
 		git = gitprovider.NewGitLab(cfg.APIURL, cfg.GitToken)
 	}
 	controller.RegisterBranchRoutes(app, service.NewBranches(cfg.Provider, cfg.Repository, git), cfg.ServiceToken)
+	controller.RegisterFlowRoutes(app, service.NewFlows(cfg.Provider, cfg.Repository, git), cfg.ServiceToken)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

@@ -17,7 +17,10 @@ import (
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/service"
 	"github.com/gofiber/fiber/v2"
 	"github.com/netcracker/qubership-core-lib-go/v3/logging"
+	"github.com/valyala/fasthttp"
 )
+
+const maxBranchRequestSize = 8 << 10
 
 type branchRequestBody struct {
 	Namespace    string         `json:"namespace"`
@@ -64,20 +67,27 @@ func RegisterBranchRoutes(app *fiber.App, branches service.Branches, serviceToke
 func createBranch(branches service.Branches, serviceToken string) fiber.Handler {
 	tokenHash := sha256.Sum256([]byte(serviceToken))
 	return func(c *fiber.Ctx) error {
-		scheme, token, _ := strings.Cut(c.Get(fiber.HeaderAuthorization), " ")
-		actual := sha256.Sum256([]byte(token))
-		if !strings.EqualFold(scheme, "Bearer") || subtle.ConstantTimeCompare(tokenHash[:], actual[:]) != 1 {
+		if len(c.BodyRaw()) > maxBranchRequestSize {
+			return fiber.ErrRequestEntityTooLarge
+		}
+		if !validServiceToken(c, tokenHash) {
 			c.Set(fiber.HeaderWWWAuthenticate, "Bearer")
 			return writeBranchError(c, unauthenticated)
 		}
 
-		mediaType, _, mediaTypeErr := mime.ParseMediaType(c.Get(fiber.HeaderContentType))
-		if mediaTypeErr != nil || mediaType != "application/json" {
+		if !jsonContentType(c) {
 			return writeBranchError(c, invalidContentType)
 		}
 
+		data, err := readBoundedBody(c, maxBranchRequestSize)
+		if errors.Is(err, fasthttp.ErrBodyTooLarge) {
+			return fiber.ErrRequestEntityTooLarge
+		}
+		if err != nil {
+			return writeBranchError(c, invalidRequest)
+		}
 		var body branchRequestBody
-		decoder := json.NewDecoder(bytes.NewReader(c.Body()))
+		decoder := json.NewDecoder(bytes.NewReader(data))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&body) != nil || decoder.Decode(new(any)) != io.EOF {
 			return writeBranchError(c, invalidRequest)
@@ -100,26 +110,25 @@ func createBranch(branches service.Branches, serviceToken string) fiber.Handler 
 }
 
 func writeBranchError(c *fiber.Ctx, failure apiError) error {
-	ctx := c.UserContext()
-	const message = "POST /api/v1/branches returned HTTP %d (%s)"
-	if failure.status >= http.StatusInternalServerError {
-		logger.ErrorC(ctx, message, failure.status, failure.Code)
-	} else {
-		logger.WarnC(ctx, message, failure.status, failure.Code)
-	}
+	logAPIError(c, "POST /api/v1/branches", failure)
 	return c.Status(failure.status).JSON(failure)
+}
+
+func logAPIError(c *fiber.Ctx, route string, failure apiError) {
+	ctx := c.UserContext()
+	const message = "%s returned HTTP %d (%s)"
+	if failure.status >= http.StatusInternalServerError {
+		logger.ErrorC(ctx, message, route, failure.status, failure.Code)
+	} else {
+		logger.WarnC(ctx, message, route, failure.status, failure.Code)
+	}
 }
 
 func branchError(err error) apiError {
 	var authError *entity.GitAuthenticationError
 	switch {
 	case errors.As(err, &authError):
-		return apiError{
-			status: http.StatusBadGateway,
-			Code:   "PROVIDER_AUTHENTICATION_FAILED",
-			Message: "The Git provider rejected the credentials while " + authError.Operation +
-				". Ask the service operator to check GIT_TOKEN.",
-		}
+		return gitAuthenticationError(authError)
 	case errors.Is(err, entity.ErrInvalidBranchRequest):
 		return invalidRequest
 	case errors.Is(err, entity.ErrBranchForbidden):
@@ -130,5 +139,25 @@ func branchError(err error) apiError {
 		return sourceNotFound
 	default:
 		return providerError
+	}
+}
+
+func validServiceToken(c *fiber.Ctx, tokenHash [32]byte) bool {
+	scheme, token, _ := strings.Cut(c.Get(fiber.HeaderAuthorization), " ")
+	actual := sha256.Sum256([]byte(token))
+	return strings.EqualFold(scheme, "Bearer") && subtle.ConstantTimeCompare(tokenHash[:], actual[:]) == 1
+}
+
+func jsonContentType(c *fiber.Ctx) bool {
+	mediaType, _, err := mime.ParseMediaType(c.Get(fiber.HeaderContentType))
+	return err == nil && mediaType == "application/json"
+}
+
+func gitAuthenticationError(authError *entity.GitAuthenticationError) apiError {
+	return apiError{
+		status: http.StatusBadGateway,
+		Code:   "PROVIDER_AUTHENTICATION_FAILED",
+		Message: "The Git provider rejected the credentials while " + authError.Operation +
+			". Ask the service operator to check GIT_TOKEN.",
 	}
 }
