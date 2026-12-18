@@ -1,16 +1,13 @@
 import pytest
-
 from json_format import (
     DEFAULT_INDENT,
     WARN_COLON,
-    WARN_EMPTY,
     WARN_FIXED_SPACE,
     JsonFormat,
     detect_format,
     dumps,
     reformat,
 )
-
 
 # ---------------------------------------------------------------------------
 # detect_format - reproducible dimensions
@@ -211,10 +208,15 @@ def test_spaced_colon_warns_and_approximates():
     assert fmt.warnings == (WARN_COLON,)
 
 
-def test_spaced_empty_containers_warn_and_approximate():
-    fmt = detect_format('{"a":{ },"b":[ ]}')
-    assert fmt.warnings == (WARN_EMPTY,)
-    assert dumps({"a": {}, "b": []}, fmt) == '{"a":{},"b":[]}'
+@pytest.mark.parametrize("source,expected", [
+    pytest.param('{"a":{ }}', '{"a":{}}', id="empty-object"),
+    pytest.param('{"a":[ ]}', '{"a":[]}', id="empty-array"),
+    pytest.param('{"a":{ },"b":[ ]}', '{"a":{},"b":[]}', id="both-containers"),
+])
+def test_spaced_empty_containers_warn_and_approximate(source, expected):
+    fmt = detect_format(source)
+    assert fmt.warnings == ("removing spaces inside empty objects and arrays",)
+    assert reformat(source) == expected
 
 
 def test_jackson_default_warns_twice_and_stays_expanded():
@@ -328,19 +330,21 @@ _STABLE_SAMPLES = [
     ("inline array of objects", '{"a": [{"b": 1}, {"c": 2}]}'),
     (
         "nested object arrays",
-        '{\n'
-        '  "processGroups": [\n'
-        '    {\n'
-        '      "processors": [\n'
-        '        {\n'
-        '          "properties": {\n'
-        '            "x": "1"\n'
-        '          }\n'
-        '        }\n'
-        '      ]\n'
-        '    }\n'
-        '  ]\n'
-        '}',
+        (
+            '{\n'
+            '  "processGroups": [\n'
+            '    {\n'
+            '      "processors": [\n'
+            '        {\n'
+            '          "properties": {\n'
+            '            "x": "1"\n'
+            '          }\n'
+            '        }\n'
+            '      ]\n'
+            '    }\n'
+            '  ]\n'
+            '}'
+        ),
     ),
     (
         "array of arrays of objects",
@@ -376,3 +380,9 @@ def test_inline_objects_in_expanded_array_are_normalized():
     assert reformat(content) == (
         '{\n  "a": [\n    {\n      "b": 1\n    },\n    {\n      "b": 2\n    }\n  ]\n}'
     )
+
+
+def test_space_before_colon_warns_without_promising_a_space_after_it():
+    fmt = detect_format('{"a" :1}')
+    assert fmt.warnings == ("removing spaces before colons",)
+    assert dumps({"a": 1}, fmt) == '{"a":1}'

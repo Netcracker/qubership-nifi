@@ -26,6 +26,7 @@ on:
       - 'qubership-nifi-flow-analysis-rules/**'
       - '.github/workflows/sh/**'
       - '.github/workflows/dev-tools-test.yml'
+      - '.github/dev-tools-test-tags.yml'
       - '.github/docker/oidc/docker-compose.yaml'
       - '.github/configuration/keycloak/**'
   pull_request: null
@@ -38,15 +39,17 @@ jobs:
   # The path list lives here rather than under on.pull_request, so that the workflow always starts and the
   # gate job always reports the required check. A workflow that does not start leaves that check pending.
   changes:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: read
     outputs:
       relevant: ${{ steps.filter.outputs.relevant }}
+      tags: ${{ steps.tags.outputs.tags }}
     steps:
       - name: Check the changed paths
+        if: github.event_name == 'pull_request'
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
@@ -67,38 +70,39 @@ jobs:
               - 'qubership-nifi-flow-analysis-rules/**'
               - '.github/workflows/sh/**'
               - '.github/workflows/dev-tools-test.yml'
+              - '.github/dev-tools-test-tags.yml'
               - '.github/docker/oidc/docker-compose.yaml'
               - '.github/configuration/keycloak/**'
+
+      - name: Check out repository
+        if: github.event_name != 'pull_request' || steps.filter.outputs.relevant == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read released image tags
+        if: github.event_name != 'pull_request' || steps.filter.outputs.relevant == 'true'
+        id: tags
+        run: |
+          tags=$(bash .github/workflows/sh/read-dev-tools-test-tags.sh)
+          printf 'tags=%s\n' "$tags" >> "$GITHUB_OUTPUT"
 
   dev-tools-test:
     needs: [ changes ]
     if: >-
       !cancelled() &&
+      needs.changes.result == 'success' &&
       (github.event_name != 'pull_request' || needs.changes.outputs.relevant == 'true')
     strategy:
       fail-fast: false
       matrix:
-        nifi:
-          # Apache NiFi 1.28.1; no flow analysis rules API before NiFi 2.0
-          - { image: 'ghcr.io/netcracker/qubership-nifi', tag: '1.0.7', build-local: false,
-              flow-rules: false }
-          # Apache NiFi 2.5.0
-          - { image: 'ghcr.io/netcracker/qubership-nifi', tag: '2.0.0', build-local: false,
-              flow-rules: true }
-          # Apache NiFi 2.6.0
-          - { image: 'ghcr.io/netcracker/qubership-nifi', tag: '2.3.4', build-local: false,
-              flow-rules: true }
-          # Apache NiFi 2.7.2
-          - { image: 'ghcr.io/netcracker/qubership-nifi', tag: '2.5.4', build-local: false,
-              flow-rules: true }
-          # Apache NiFi 2.9.0
-          - { image: 'ghcr.io/netcracker/qubership-nifi', tag: '2.6.3', build-local: false,
-              flow-rules: true }
-          # Apache NiFi 2.10.0
-          - { image: 'ghcr.io/netcracker/qubership-nifi', tag: '2.8.6', build-local: false,
-              flow-rules: true }
-          # Apache NiFi 2.12.0 (current), add more versions to this after upgrades
-          - { image: 'local-nifi', tag: 'test', build-local: true, flow-rules: true }
+        tag: ${{ fromJSON(needs.changes.outputs.tags) }}
+        include:
+          - image: ghcr.io/netcracker/qubership-nifi
+            build-local: false
+          - tag: test
+            image: local-nifi
+            build-local: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -119,29 +123,33 @@ jobs:
           server-password: GITHUB_TOKEN
 
       - name: Build Maven artifacts (local image only)
-        if: ${{ matrix.nifi.build-local }}
+        if: ${{ matrix.build-local }}
         run: mvn --batch-mode install -DskipUnitTests=true -Dgpg.skip=true
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build local NiFi Docker image (local image only)
-        if: ${{ matrix.nifi.build-local }}
+        if: ${{ matrix.build-local }}
         run: docker build -t local-nifi:test .
 
       - name: Build scripts Docker image
         run: docker build -t qubership-nifi-update-scripts:test . -f dev/update-scripts-autotest/Dockerfile
 
       - name: Set up test environment
+        env:
+          MATRIX_IMAGE: ${{ matrix.image }}
+          MATRIX_TAG: ${{ matrix.tag }}
+          MATRIX_BUILD_LOCAL: ${{ matrix.build-local }}
         run: |
           . .github/workflows/sh/nifi-lib.sh
           setup_env_before_tests "oidc"
           # Only the local image runs on a read-only root filesystem. Released images
           # before 2.8.1 write outside the mounted volumes and fail to start on one.
           {
-            echo "NIFI_IMAGE=${{ matrix.nifi.image }}"
-            echo "NIFI_IMAGE_TAG=${{ matrix.nifi.tag }}"
-            echo "NIFI_READ_ONLY_ROOT_FS=${{ matrix.nifi.build-local }}"
+            echo "NIFI_IMAGE=$MATRIX_IMAGE"
+            echo "NIFI_IMAGE_TAG=$MATRIX_TAG"
+            echo "NIFI_READ_ONLY_ROOT_FS=$MATRIX_BUILD_LOCAL"
           } >> ./docker.env
 
       - name: Start NiFi environment and wait for health
@@ -174,7 +182,8 @@ jobs:
       # The flow rules script runs on the runner, against the NiFi and the Consul this stack
       # already exposes on localhost, so this reuses what "Start NiFi environment and wait for health" brought up.
       - name: Run flow rules script tests
-        if: ${{ matrix.nifi.flow-rules }}
+        # The 1.x images package Apache NiFi 1.x, which has no flow analysis rules API.
+        if: ${{ !startsWith(matrix.tag, '1.') }}
         run: |
           NIFI_CLIENT_PASSWORD=$(cat ./temp-vol/tls-cert/nifi/CN=admin_OU=NIFI.password)
           export NIFI_CLIENT_PASSWORD
@@ -197,7 +206,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dev-tools-it-${{ matrix.nifi.tag }}-results
+          name: dev-tools-it-${{ matrix.tag }}-results
           path: |
             dev-tools-integration-tests/target/failsafe-reports/
             nifi-docker.log

@@ -106,7 +106,7 @@
     <module name="JavadocVariable">
         <property name="accessModifiers" value="public, protected, package"/>
     </module>
-    <module name="JavadocStyle"/>
+    <module name="SummaryJavadoc"/>
     <module name="MissingJavadocMethod"/>
 
     <!-- Checks for Naming Conventions.                  -->

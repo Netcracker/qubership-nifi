@@ -37,7 +37,7 @@ services:
       retries: 60
       start_period: 120s
   gitlab-runner:
-    image: gitlab/gitlab-runner:v19.6.1@sha256:d10e5671b9ab568128103a52337504e5a20ca1fa7b3978431bb4395590e5e2cf
+    image: gitlab/gitlab-runner:v19.6.2@sha256:0fa41ece7e48be5c2d3fc59339c172f85b0096dd7712d286045bf9cde116c2de
     container_name: flow-diff-gitlab-runner
     depends_on:
       gitlab:

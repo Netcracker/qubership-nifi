@@ -23,7 +23,7 @@ inputs:
       Path to local directory with TLS certificates in PEM format.
       Corresponds to newman option ssl-extra-ca-certs.
     required: false
-    default: './temp-vol/tls-cert'
+    default: './temp-vol/tls-cert/newman'
   tls-ca-certs:
     description: |
       Relative path (within directory specified in tls-certs-dir) to file with additional TLS CA certificates in PEM format.
@@ -59,44 +59,37 @@ runs:
       continue-on-error: true
       run: |
         . .github/workflows/sh/nifi-lib.sh
-        gitDir="$(pwd)"
-        collectionsDir="${gitDir}/.github/collections"
-        echo "Running newman using collection ${COLLECTION_NAME} with env ${ENV_NAME} from $collectionsDir"
-        caCertsFile="${TLS_CA_CERTS}"
-        caCertsOption=''
-        clientCertConfigFile="${TLS_CLIENT_CERTS_CONFIG}"
-        clientCertConfigOption=''
-        echo "Additional TLS options: caCertsFile = $caCertsFile, clientCertConfigFile = $clientCertConfigFile"
-        if [ -n "$caCertsFile" ]; then
-          caCertsOption="--ssl-extra-ca-certs \"/tmp/tls-certs/$caCertsFile\""
-        else
-          caCertsOption=''
+        collectionsDir="$(pwd)/.github/collections"
+        resultsDir="$(pwd)/test-results/${RESULTS_DIR}"
+        summaryFileName=$(get_next_summary_file_name "${RESULTS_DIR}")
+        echo "Running Newman using collection ${COLLECTION_NAME} with environment ${ENV_NAME} from $collectionsDir"
+        dockerArgs=(
+          --net=host --rm --user "$(id -u):$(id -g)" --env HOME=/tmp
+          -v "$collectionsDir:/etc/newman:ro"
+          -v "$resultsDir:/reports"
+        )
+        newmanArgs=(
+          run "${COLLECTION_NAME}" --environment="${ENV_NAME}" -r cli,junit
+          --reporter-junit-export "/reports/${summaryFileName%.txt}_${SHORT_NAME}.xml"
+        )
+        if [ -d "$TLS_CERTS_DIR" ]; then
+          dockerArgs+=(-v "$(realpath "$TLS_CERTS_DIR"):/tmp/tls-certs:ro")
         fi
-        if [ -n "$clientCertConfigFile" ]; then
-          clientCertConfigOption="--ssl-client-cert-list \"/tmp/tls-certs/$clientCertConfigFile\""
+        if [ -n "$TLS_CA_CERTS" ]; then
+          newmanArgs+=(--ssl-extra-ca-certs "/tmp/tls-certs/$TLS_CA_CERTS")
         fi
-        additionalVolumes=''
-        tlsCertsDir="${TLS_CERTS_DIR}"
-        if [ -d "$tlsCertsDir" ]; then
-          echo "TLS certificate directory found at $tlsCertsDir, adding volume mapped to /tmp/tls-certs"
-          additionalVolumes="-v \"$tlsCertsDir:/tmp/tls-certs\""
+        if [ -n "$TLS_CLIENT_CERTS_CONFIG" ]; then
+          newmanArgs+=(--ssl-client-cert-list "/tmp/tls-certs/$TLS_CLIENT_CERTS_CONFIG")
         fi
-        globalVarFiles="${GLOBAL_VARS_FILE_NAME}"
-        if [ -n "$globalVarFiles" ]; then
-          pathGlobalVarFiles="--globals \"$globalVarFiles\""
-        else
-          pathGlobalVarFiles=''
+        if [ -n "$GLOBAL_VARS_FILE_NAME" ]; then
+          newmanArgs+=(--globals "$GLOBAL_VARS_FILE_NAME")
         fi
         composeFile="${DOCKER_COMPOSE_FILE}"
-        eval docker run --net=host --rm -v "$collectionsDir:/etc/newman" \
-          "$additionalVolumes" postman/newman:alpine run "${COLLECTION_NAME}" \
-          --environment="${ENV_NAME}" -r cli,junit \
-          "$caCertsOption" "$clientCertConfigOption" "$pathGlobalVarFiles" || \
+        docker run "${dockerArgs[@]}" postman/newman:alpine "${newmanArgs[@]}" || \
           { echo "Collection ${SHORT_NAME} failed to run" > \
             "./test-results/${RESULTS_DIR}/failed_${SHORT_NAME}_at.lst"; \
             docker compose -f "$composeFile" --env-file ./docker.env logs > ./nifi_log_tmp.lst; \
             cp ./nifi_log_tmp.lst "./test-results/${RESULTS_DIR}/nifi_log_after_newman.log"; }
-        summaryFileName=$(get_next_summary_file_name "${RESULTS_DIR}")
         if [ -f "./test-results/${RESULTS_DIR}/failed_${SHORT_NAME}_at.lst" ]; then
           # failed:
           echo "| Autotest collection ${SHORT_NAME}   | Failed :x:                 |" \
@@ -116,11 +109,3 @@ runs:
         TLS_CLIENT_CERTS_CONFIG: ${{ inputs.tls-client-certs-config }}
         GLOBAL_VARS_FILE_NAME: ${{ inputs.global-vars-file-name }}
         DOCKER_COMPOSE_FILE: ${{ inputs.docker-compose-file }}
-    - name: Collect test results
-      shell: bash
-      continue-on-error: true
-      run: |
-        echo "Collecting collection results into ./test-results/${RESULTS_DIR}..."
-        find .github/collections -name \*.xml -exec cp {} "./test-results/${RESULTS_DIR}/" \;
-      env:
-        RESULTS_DIR: ${{ inputs.results-dir }}

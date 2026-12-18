@@ -221,8 +221,10 @@ prepare_sens_key() {
     export NIFI_SENSITIVE_KEY
     echo "$NIFI_SENSITIVE_KEY" >./nifi-sens-key.tmp
     #copy sensitive key to local directory for testing:
-    mkdir -p ./nifi-sens-key/
-    echo "$NIFI_SENSITIVE_KEY" >./nifi-sens-key/key
+    local runnerGroup
+    runnerGroup=$(id -g)
+    install -d -g "$runnerGroup" -m 2750 ./nifi-sens-key
+    install -g "$runnerGroup" -m 0640 ./nifi-sens-key.tmp ./nifi-sens-key/key
 }
 
 prepare_results_dir() {
@@ -278,8 +280,12 @@ generate_tls_passwords() {
     export KEYCLOAK_TLS_PASS
     export ZK_TLS_PASS
     #copy ZK_TLS_PASS to local directory for testing:
-    mkdir -p ./nifi-zk-tls-pass/
-    echo "$ZK_TLS_PASS" >./nifi-zk-tls-pass/client-keystore-password
+    local runnerGroup
+    runnerGroup=$(id -g)
+    install -d -g "$runnerGroup" -m 2750 ./nifi-zk-tls-pass
+    (umask 027; printf '%s\n' "$ZK_TLS_PASS" >./nifi-zk-tls-pass/client-keystore-password)
+    chgrp "$runnerGroup" ./nifi-zk-tls-pass/client-keystore-password
+    chmod 0640 ./nifi-zk-tls-pass/client-keystore-password
 }
 
 create_docker_env_file() {
@@ -294,7 +300,7 @@ create_docker_env_file() {
     export KEYCLOAK_ADMIN_PASSWORD
     echo "KEYCLOAK_ADMIN_PASSWORD=$KEYCLOAK_ADMIN_PASSWORD" >>./docker.env
     gitDir="$(pwd)"
-    echo "BASE_DIR=$gitDir" >>./docker.env
+    printf 'BASE_DIR=%s\nAUTOTEST_GID=%s\n' "$gitDir" "$(id -g)" >>./docker.env
     echo "KEYCLOAK_TLS_PASS=$KEYCLOAK_TLS_PASS" >>./docker.env
     CONSUL_TOKEN=$(generate_uuid)
     echo "$CONSUL_TOKEN" >./consul-acl-token.tmp
@@ -322,106 +328,114 @@ create_global_vars_file() {
         mv "$tmp" "${gitDir}/.github/collections/Global_Vars.postman_globals.json"
 }
 
-generate_add_nifi_certs() {
-    keytool -genkeypair -alias keycloakCA -keypass "$KEYCLOAK_TLS_PASS" -keystore ./temp-vol/tls-cert/keycloak.p12 -storetype PKCS12 \
+generate_add_nifi_certs() (
+    umask 077
+    local workDir
+    workDir=$(mktemp -d)
+    trap 'rm -rf -- "$workDir"' EXIT
+    keytool -genkeypair -alias keycloakCA -keypass "$KEYCLOAK_TLS_PASS" -keystore "$workDir/keycloak.p12" -storetype PKCS12 \
         -storepass "$KEYCLOAK_TLS_PASS" -keyalg RSA -keysize 2048 -validity 720 -dname "CN=keycloakCA" -ext bc:c
-    keytool -genkeypair  -alias keycloakServer -keypass "$KEYCLOAK_TLS_PASS" -keystore ./temp-vol/tls-cert/keycloak.p12 -storetype PKCS12 \
+    keytool -genkeypair  -alias keycloakServer -keypass "$KEYCLOAK_TLS_PASS" -keystore "$workDir/keycloak.p12" -storetype PKCS12 \
         -storepass "$KEYCLOAK_TLS_PASS" -keyalg RSA -keysize 2048 -validity 720 -dname "CN=keycloak" -signer keycloakCA -signerkeypass \
         "$KEYCLOAK_TLS_PASS" -ext SAN=dns:keycloak,dns:localhost
-    keytool -importkeystore -srckeystore ./temp-vol/tls-cert/keycloak.p12 -destkeystore ./temp-vol/tls-cert/keycloak-server.p12 -srcstoretype PKCS12 \
+    keytool -importkeystore -srckeystore "$workDir/keycloak.p12" -destkeystore "$workDir/keycloak-server.p12" -srcstoretype PKCS12 \
         -deststoretype PKCS12 -srcstorepass "$KEYCLOAK_TLS_PASS" -deststorepass "$KEYCLOAK_TLS_PASS" -srcalias \
         keycloakServer -destalias keycloakServer -srckeypass "$KEYCLOAK_TLS_PASS" -destkeypass "$KEYCLOAK_TLS_PASS"
-    keytool -exportcert -keystore ./temp-vol/tls-cert/keycloak.p12 -storetype PKCS12 -storepass "$KEYCLOAK_TLS_PASS" -alias keycloakCA -rfc \
-        -file ./temp-vol/tls-cert/ca/keycloak-ca.cer
-    keytool -importcert -keystore ./temp-vol/tls-cert/keycloak-server.p12 -storetype PKCS12 -storepass "$KEYCLOAK_TLS_PASS" \
-        -file ./temp-vol/tls-cert/ca/keycloak-ca.cer -alias keycloak-ca-cer -noprompt
-}
+    keytool -exportcert -keystore "$workDir/keycloak.p12" -storetype PKCS12 -storepass "$KEYCLOAK_TLS_PASS" -alias keycloakCA -rfc \
+        -file "$workDir/keycloak-ca.cer"
+    keytool -importcert -keystore "$workDir/keycloak-server.p12" -storetype PKCS12 -storepass "$KEYCLOAK_TLS_PASS" \
+        -file "$workDir/keycloak-ca.cer" -alias keycloak-ca-cer -noprompt
+    install -m 0644 "$workDir/keycloak-ca.cer" ./temp-vol/tls-cert/ca/
+    install -m 0640 "$workDir/keycloak-server.p12" ./temp-vol/keycloak-tls/
+)
 
-generate_zookeeper_certs() {
+generate_zookeeper_certs() (
+    umask 077
+    local workDir
+    workDir=$(mktemp -d ./temp-vol/.zk-certs.XXXXXX)
+    trap 'rm -rf -- "$workDir"' EXIT
     #Zookeeper CA:
-    keytool -genkeypair -alias zkCA -keypass "$ZK_TLS_PASS" -keystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -storetype PKCS12 \
+    keytool -genkeypair -alias zkCA -keypass "$ZK_TLS_PASS" -keystore "$workDir/zookeeper-ca-keystore.p12" -storetype PKCS12 \
         -storepass "$ZK_TLS_PASS" -keyalg RSA -keysize 2048 -validity 720 -dname "CN=zkCA" -ext bc:c
     #Zookeeper server key pair:
-    keytool -genkeypair -alias zkServer1 -keypass "$ZK_TLS_PASS" -keystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -storetype PKCS12 \
+    keytool -genkeypair -alias zkServer1 -keypass "$ZK_TLS_PASS" -keystore "$workDir/zookeeper-ca-keystore.p12" -storetype PKCS12 \
         -storepass "$ZK_TLS_PASS" -keyalg RSA -keysize 2048 -validity 720 -dname "CN=zookeeper" -signer zkCA -signerkeypass \
         "$ZK_TLS_PASS" -ext SAN=dns:zookeeper,dns:localhost
     #Zookeeper server quorum key pair:
-    keytool -genkeypair -alias zkQuorum1 -keypass "$ZK_TLS_PASS" -keystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -storetype PKCS12 \
+    keytool -genkeypair -alias zkQuorum1 -keypass "$ZK_TLS_PASS" -keystore "$workDir/zookeeper-ca-keystore.p12" -storetype PKCS12 \
         -storepass "$ZK_TLS_PASS" -keyalg RSA -keysize 2048 -validity 720 -dname "CN=zookeeper" -signer zkCA -signerkeypass \
         "$ZK_TLS_PASS" -ext SAN=dns:zookeeper,dns:localhost
     #NiFi client key pair 0:
-    keytool -genkeypair -alias zkNiFiClient0 -keypass "$ZK_TLS_PASS" -keystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -storetype PKCS12 \
+    keytool -genkeypair -alias zkNiFiClient0 -keypass "$ZK_TLS_PASS" -keystore "$workDir/zookeeper-ca-keystore.p12" -storetype PKCS12 \
         -storepass "$ZK_TLS_PASS" -keyalg RSA -keysize 2048 -validity 720 -dname "CN=nifi-0" -signer zkCA -signerkeypass \
         "$ZK_TLS_PASS" -ext SAN=dns:nifi-0,dns:nifi
     #NiFi client key pair 1:
-    keytool -genkeypair -alias zkNiFiClient1 -keypass "$ZK_TLS_PASS" -keystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -storetype PKCS12 \
+    keytool -genkeypair -alias zkNiFiClient1 -keypass "$ZK_TLS_PASS" -keystore "$workDir/zookeeper-ca-keystore.p12" -storetype PKCS12 \
         -storepass "$ZK_TLS_PASS" -keyalg RSA -keysize 2048 -validity 720 -dname "CN=nifi-1" -signer zkCA -signerkeypass \
         "$ZK_TLS_PASS" -ext SAN=dns:nifi-1,dns:nifi
     #NiFi client key pair 2:
-    keytool -genkeypair -alias zkNiFiClient2 -keypass "$ZK_TLS_PASS" -keystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -storetype PKCS12 \
+    keytool -genkeypair -alias zkNiFiClient2 -keypass "$ZK_TLS_PASS" -keystore "$workDir/zookeeper-ca-keystore.p12" -storetype PKCS12 \
         -storepass "$ZK_TLS_PASS" -keyalg RSA -keysize 2048 -validity 720 -dname "CN=nifi-2" -signer zkCA -signerkeypass \
         "$ZK_TLS_PASS" -ext SAN=dns:nifi-2,dns:nifi
 
     #Copy server certificate to separate keystore:
-    keytool -importkeystore -srckeystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -destkeystore ./temp-vol/tls-cert/zookeeper-server.p12 -srcstoretype PKCS12 \
+    keytool -importkeystore -srckeystore "$workDir/zookeeper-ca-keystore.p12" -destkeystore "$workDir/zookeeper-server.p12" -srcstoretype PKCS12 \
         -deststoretype PKCS12 -srcstorepass "$ZK_TLS_PASS" -deststorepass "$ZK_TLS_PASS" -srcalias \
         zkServer1 -destalias zkServer1 -srckeypass "$ZK_TLS_PASS" -destkeypass "$ZK_TLS_PASS"
     #Copy server quorum certificate to separate keystore:
-    keytool -importkeystore -srckeystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -destkeystore ./temp-vol/tls-cert/zookeeper-quorum.p12 -srcstoretype PKCS12 \
+    keytool -importkeystore -srckeystore "$workDir/zookeeper-ca-keystore.p12" -destkeystore "$workDir/zookeeper-quorum.p12" -srcstoretype PKCS12 \
         -deststoretype PKCS12 -srcstorepass "$ZK_TLS_PASS" -deststorepass "$ZK_TLS_PASS" -srcalias \
         zkQuorum1 -destalias zkQuorum1 -srckeypass "$ZK_TLS_PASS" -destkeypass "$ZK_TLS_PASS"
     #Copy nifi client certs to separate keystores:
-    keytool -importkeystore -srckeystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -destkeystore ./temp-vol/tls-cert/zk-client-nifi-0.p12 -srcstoretype PKCS12 \
+    keytool -importkeystore -srckeystore "$workDir/zookeeper-ca-keystore.p12" -destkeystore "$workDir/zk-client-nifi-0.p12" -srcstoretype PKCS12 \
         -deststoretype PKCS12 -srcstorepass "$ZK_TLS_PASS" -deststorepass "$ZK_TLS_PASS" -srcalias \
         zkNiFiClient0 -destalias zkNiFiClient0 -srckeypass "$ZK_TLS_PASS" -destkeypass "$ZK_TLS_PASS"
     #Copy nifi client certs to separate keystores:
-    keytool -importkeystore -srckeystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -destkeystore ./temp-vol/tls-cert/zk-client-nifi-1.p12 -srcstoretype PKCS12 \
+    keytool -importkeystore -srckeystore "$workDir/zookeeper-ca-keystore.p12" -destkeystore "$workDir/zk-client-nifi-1.p12" -srcstoretype PKCS12 \
         -deststoretype PKCS12 -srcstorepass "$ZK_TLS_PASS" -deststorepass "$ZK_TLS_PASS" -srcalias \
         zkNiFiClient1 -destalias zkNiFiClient1 -srckeypass "$ZK_TLS_PASS" -destkeypass "$ZK_TLS_PASS"
     #Copy nifi client certs to separate keystores:
-    keytool -importkeystore -srckeystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -destkeystore ./temp-vol/tls-cert/zk-client-nifi-2.p12 -srcstoretype PKCS12 \
+    keytool -importkeystore -srckeystore "$workDir/zookeeper-ca-keystore.p12" -destkeystore "$workDir/zk-client-nifi-2.p12" -srcstoretype PKCS12 \
         -deststoretype PKCS12 -srcstorepass "$ZK_TLS_PASS" -deststorepass "$ZK_TLS_PASS" -srcalias \
         zkNiFiClient2 -destalias zkNiFiClient2 -srckeypass "$ZK_TLS_PASS" -destkeypass "$ZK_TLS_PASS"
     #Export CA certificate:
-    keytool -exportcert -keystore ./temp-vol/tls-cert/zookeeper-ca-keystore.p12 -storetype PKCS12 -storepass "$ZK_TLS_PASS" -alias zkCA -rfc \
-        -file ./temp-vol/tls-cert/ca/zk-ca.cer
+    keytool -exportcert -keystore "$workDir/zookeeper-ca-keystore.p12" -storetype PKCS12 -storepass "$ZK_TLS_PASS" -alias zkCA -rfc \
+        -file "$workDir/zk-ca.cer"
     #Import CA certificate into server keystore:
-    keytool -importcert -keystore ./temp-vol/tls-cert/zookeeper-server.p12 -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
-        -file ./temp-vol/tls-cert/ca/zk-ca.cer -alias zk-ca-cer -noprompt
+    keytool -importcert -keystore "$workDir/zookeeper-server.p12" -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
+        -file "$workDir/zk-ca.cer" -alias zk-ca-cer -noprompt
     #Import CA certificate into server quorum keystore:
-    keytool -importcert -keystore ./temp-vol/tls-cert/zookeeper-quorum.p12 -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
-        -file ./temp-vol/tls-cert/ca/zk-ca.cer -alias zk-ca-cer -noprompt
+    keytool -importcert -keystore "$workDir/zookeeper-quorum.p12" -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
+        -file "$workDir/zk-ca.cer" -alias zk-ca-cer -noprompt
     #Import CA certificate into truststore:
-    keytool -importcert -keystore ./temp-vol/tls-cert/zookeeper-truststore.p12 -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
-        -file ./temp-vol/tls-cert/ca/zk-ca.cer -alias zk-ca-cer -noprompt
+    keytool -importcert -keystore "$workDir/zookeeper-truststore.p12" -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
+        -file "$workDir/zk-ca.cer" -alias zk-ca-cer -noprompt
     #Import CA certificate into nifi client keystores:
-    keytool -importcert -keystore ./temp-vol/tls-cert/zk-client-nifi-0.p12 -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
-        -file ./temp-vol/tls-cert/ca/zk-ca.cer -alias zk-ca-cer -noprompt
-    keytool -importcert -keystore ./temp-vol/tls-cert/zk-client-nifi-1.p12 -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
-        -file ./temp-vol/tls-cert/ca/zk-ca.cer -alias zk-ca-cer -noprompt
-    keytool -importcert -keystore ./temp-vol/tls-cert/zk-client-nifi-2.p12 -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
-        -file ./temp-vol/tls-cert/ca/zk-ca.cer -alias zk-ca-cer -noprompt
-}
+    keytool -importcert -keystore "$workDir/zk-client-nifi-0.p12" -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
+        -file "$workDir/zk-ca.cer" -alias zk-ca-cer -noprompt
+    keytool -importcert -keystore "$workDir/zk-client-nifi-1.p12" -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
+        -file "$workDir/zk-ca.cer" -alias zk-ca-cer -noprompt
+    keytool -importcert -keystore "$workDir/zk-client-nifi-2.p12" -storetype PKCS12 -storepass "$ZK_TLS_PASS" \
+        -file "$workDir/zk-ca.cer" -alias zk-ca-cer -noprompt
+    install -m 0644 "$workDir/zk-ca.cer" ./temp-vol/tls-cert/ca/
+    install -m 0640 "$workDir/zookeeper-server.p12" \
+        "$workDir/zookeeper-quorum.p12" "$workDir/zookeeper-truststore.p12" ./temp-vol/zk-tls/
+    install -m 0640 "$workDir/zk-client-nifi-"*.p12 ./temp-vol/zk-clients/
+)
 
-prepare_zookeeper_configuration() {
-    if [ -n "$ZK_TLS_PASS" ]; then
-        sed -i "s/^ssl.quorum.keyStore.password=.*$/ssl.quorum.keyStore.password=$ZK_TLS_PASS/" \
-            ./temp-vol/zk-conf/zoo.cfg
-        sed -i "s/^ssl.quorum.trustStore.password=.*$/ssl.quorum.trustStore.password=$ZK_TLS_PASS/" \
-            ./temp-vol/zk-conf/zoo.cfg
-        sed -i "s/^ssl.trustStore.password=.*$/ssl.trustStore.password=$ZK_TLS_PASS/" \
-            ./temp-vol/zk-conf/zoo.cfg
-        sed -i "s/^ssl.keyStore.password=.*$/ssl.keyStore.password=$ZK_TLS_PASS/" \
-            ./temp-vol/zk-conf/zoo.cfg
-        #if client config available, change it as well:
-        if [ -f ./temp-vol/zk-conf/client.cfg ]; then
-            sed -i "s/^zookeeper.ssl.keyStore.password=.*$/zookeeper.ssl.keyStore.password=$ZK_TLS_PASS/" \
-                ./temp-vol/zk-conf/client.cfg
-            sed -i "s/^zookeeper.ssl.trustStore.password=.*$/zookeeper.ssl.trustStore.password=$ZK_TLS_PASS/" \
-                ./temp-vol/zk-conf/client.cfg
-        fi
+prepare_zookeeper_configuration() (
+    umask 077
+    local sourceDir="$1" workDir
+    workDir=$(mktemp -d ./temp-vol/.zk-conf.XXXXXX)
+    trap 'rm -rf -- "$workDir"' EXIT
+    cp "$sourceDir"/*.* "$workDir/"
+    sed -i -E "s/^(ssl\.(quorum\.)?(keyStore|trustStore)\.password)=.*/\1=$ZK_TLS_PASS/" "$workDir/zoo.cfg"
+    if [ -f "$workDir/client.cfg" ]; then
+        sed -i -E "s/^(zookeeper\.ssl\.(keyStore|trustStore)\.password)=.*/\1=$ZK_TLS_PASS/" "$workDir/client.cfg"
     fi
-}
+    install -d -m 2770 ./temp-vol/zk-conf
+    install -m 0660 "$workDir"/*.* ./temp-vol/zk-conf/
+)
 
 setup_env_before_tests() {
     local runMode="$1"
@@ -438,63 +452,47 @@ setup_env_before_tests() {
     if [[ "$runMode" == "oidc"* ]]; then
         create_global_vars_file
     fi
-    mkdir -p ./temp-vol/tls-cert/
-    mkdir -p ./temp-vol/tls-cert/ca/
-    mkdir -p ./temp-vol/tls-cert/nifi/
-    mkdir -p ./temp-vol/tls-cert/nifi-registry/
-    if [[ "$runMode" == "cluster"* ]]; then
-        mkdir -p ./temp-vol/zk-conf/
-        echo "Copying zookeeper configuration files..."
-        #no-acl scenario:
-        if [[ "$runMode" == "cluster-statefulset" ]]; then
-            #copy all configuration files:
-            cp ./.github/configuration/zookeeper/*.* ./temp-vol/zk-conf/
-        fi
-        #acl scenario:
-        if [[ "$runMode" == "cluster-statefulset-acl" ]]; then
-            #copy all configuration files:
-            cp ./.github/configuration/zookeeper-acl/*.* ./temp-vol/zk-conf/
-        fi
-    fi
-    if [[ "$runMode" == "oidc"* ]] || [[ "$runMode" == "cluster"* ]]; then
-        mkdir -p ./temp-vol/pg-db/
+    # Setgid keeps the runner's group on files created by containers in the shared directories.
+    install -d -g "$(id -g)" -m 2700 ./temp-vol
+    install -d -m 2750 ./temp-vol/tls-cert
+    install -d -m 0755 ./temp-vol/tls-cert/ca
+    install -d -m 2770 ./temp-vol/tls-cert/{nifi,nifi-registry,pwd,newman,newman/nifi}
+
+    if [[ "$runMode" == "oidc"* || "$runMode" == "cluster"* ]]; then
+        install -d -m 0700 ./temp-vol/pg-db
+        install -d -m 0750 ./temp-vol/keycloak-tls
+        generate_add_nifi_certs
     fi
     if [[ "$runMode" == "cluster"* ]]; then
-        mkdir -p ./temp-vol/tls-cert/qubership-nifi-0/
-        mkdir -p ./temp-vol/tls-cert/qubership-nifi-1/
-        mkdir -p ./temp-vol/tls-cert/qubership-nifi-2/
-        mkdir -p ./temp-vol/nifi-0/per-conf/
-        mkdir -p ./temp-vol/nifi-1/per-conf/
-        mkdir -p ./temp-vol/nifi-2/per-conf/
-        #generate zookeeper certificates:
-        generate_zookeeper_certs
+        install -d -m 2770 ./temp-vol/tls-cert/qubership-nifi-{0,1,2} ./temp-vol/nifi-{0,1,2}/per-conf
+        if [[ "$runMode" == "cluster-statefulset"* ]]; then
+            local zkConfigDir=".github/configuration/zookeeper"
+            if [[ "$runMode" == "cluster-statefulset-acl" ]]; then
+                zkConfigDir+="-acl"
+            fi
+            prepare_zookeeper_configuration "$zkConfigDir"
+            install -d -m 2750 ./temp-vol/zk-tls
+            install -d -m 0750 ./temp-vol/zk-clients
+            generate_zookeeper_certs
+        fi
     else
-        mkdir -p ./temp-vol/nifi/per-conf/
-        mkdir -p ./temp-vol/nifi/extensions/
+        install -d -m 0755 ./temp-vol/nifi ./temp-vol/nifi/extensions
+        install -d -m 2770 ./temp-vol/nifi/per-conf
         if [ "$copyTestNARs" == "true" ]; then
             if find qubership-test-bundle/qubership-nifi-test-nar/target -maxdepth 1 \
             -type f -name 'qubership-nifi-test-nar-*.nar' -print -quit | grep -q .; then
                 echo "Copying test NARs to extensions directory"
-                cp qubership-test-bundle/qubership-nifi-test-nar/target/qubership-nifi-test-nar-*.nar \
+                install -m 0644 qubership-test-bundle/qubership-nifi-test-nar/target/qubership-nifi-test-nar-*.nar \
                     ./temp-vol/nifi/extensions/
             else
                 echo "Test NARs not found, skipping copy to extensions directory"
             fi
             echo "Copying test Python processors to python_extensions directory"
-            mkdir -p ./temp-vol/nifi/per-conf/python_extensions/
-            cp ./.github/configuration/python-extensions/*.py ./temp-vol/nifi/per-conf/python_extensions/
+            install -d -m 2770 ./temp-vol/nifi/per-conf/python_extensions
+            install -m 0640 .github/configuration/python-extensions/*.py ./temp-vol/nifi/per-conf/python_extensions/
         else
             echo "Test NARs copying to extensions directory is disabled. copyTestNARs = $copyTestNARs"
         fi
-    fi
-    chmod -R 777 ./temp-vol
-    #generate keycloak certificates:
-    if [[ "$runMode" == "oidc"* ]] || [[ "$runMode" == "cluster"* ]]; then
-        generate_add_nifi_certs
-    fi
-    #set up passwords for zoo.cfg and client.cfg:
-    if [[ "$runMode" == "cluster-statefulset"* ]]; then
-        prepare_zookeeper_configuration
     fi
 }
 

@@ -41,7 +41,7 @@ runs:
         env-name: 'NiFi_AT_TLS.json.postman_environment'
         results-dir: '${{ inputs.results-dir }}'
         short-name: 'create_pg_before_restore'
-        tls-certs-dir: "./temp-vol/tls-cert"
+        tls-certs-dir: "./temp-vol/tls-cert/newman"
         tls-ca-certs: "nifi/nifi-cert.pem"
         tls-client-certs-config: "newman-tls-config.json"
         docker-compose-file: '${{ inputs.docker-compose-path }}'
@@ -74,7 +74,7 @@ runs:
         env-name: 'NiFi_AT_TLS.json.postman_environment'
         results-dir: '${{ inputs.results-dir }}'
         short-name: 'check_pg_after_success_restore'
-        tls-certs-dir: "./temp-vol/tls-cert"
+        tls-certs-dir: "./temp-vol/tls-cert/newman"
         tls-ca-certs: "nifi/nifi-cert.pem"
         tls-client-certs-config: "newman-tls-config.json"
         docker-compose-file: '${{ inputs.docker-compose-path }}'
@@ -87,7 +87,7 @@ runs:
         env-name: 'NiFi_AT_TLS.json.postman_environment'
         results-dir: '${{ inputs.results-dir }}'
         short-name: 'check_pg_after_failed_restore'
-        tls-certs-dir: "./temp-vol/tls-cert"
+        tls-certs-dir: "./temp-vol/tls-cert/newman"
         tls-ca-certs: "nifi/nifi-cert.pem"
         tls-client-certs-config: "newman-tls-config.json"
         docker-compose-file: '${{ inputs.docker-compose-path }}'

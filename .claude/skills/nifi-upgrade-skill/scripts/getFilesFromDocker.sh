@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-if [[ $# -ne 2 ]]; then
+if [[ $# -ne 4 ]]; then
     echo "Error: Incorrect number of arguments."
-    echo "Usage: $0 <old_nifi_version> <new_nifi_version>"
-    echo "Example: $0 1.27.0 2.0.0"
+    echo "Usage: $0 <old_nifi_version> <old_image_digest> <new_nifi_version> <new_image_digest>"
+    echo "Example: $0 1.27.0 sha256:<hex> 2.0.0 sha256:<hex>"
     exit 1
 fi
 OLD_VER="$1"
-NEW_VER="$2"
+OLD_DIGEST="$2"
+NEW_VER="$3"
+NEW_DIGEST="$4"
 BASE_DIR="upgrade-temp-data/nifi-files-to-compare"
 
 echo "Creating directory structure..."
@@ -18,7 +20,8 @@ mkdir -p "${BASE_DIR}/scripts/${OLD_VER}" \
 
 extract_files_for_version() {
     local ver="$1"
-    local image="apache/nifi:${ver}"
+    local digest="$2"
+    local image="apache/nifi:${ver}@${digest}"
     local s_dir="${BASE_DIR}/scripts/${ver}"
     local c_dir="${BASE_DIR}/config/${ver}"
 
@@ -41,8 +44,8 @@ extract_files_for_version() {
 }
 
 echo "Starting extraction for versions: ${OLD_VER} and ${NEW_VER}"
-extract_files_for_version "$OLD_VER"
-extract_files_for_version "$NEW_VER"
+extract_files_for_version "$OLD_VER" "$OLD_DIGEST"
+extract_files_for_version "$NEW_VER" "$NEW_DIGEST"
 
 echo -e "\nDone! Files saved in '${BASE_DIR}/'"
 echo "Resulting structure:"
