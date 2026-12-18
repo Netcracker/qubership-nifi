@@ -43,7 +43,7 @@ runs:
         RESULTS_DIR: ${{ inputs.run-mode }}
     - name: Run collection for setup policies
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'Setup_Access_Policies.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -55,7 +55,7 @@ runs:
         docker-compose-file: ".github/docker/${{ steps.prepare-env.outputs.RUN_MODE }}/docker-compose.yaml"
     - name: Run E2E test
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_E2E_API_Tests.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -68,7 +68,7 @@ runs:
         docker-compose-file: ".github/docker/${{ steps.prepare-env.outputs.RUN_MODE }}/docker-compose.yaml"
     - name: Create OJDBC location test process group
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_OJDBC_Location_Create_PG.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -80,7 +80,7 @@ runs:
         docker-compose-file: ".github/docker/${{ steps.prepare-env.outputs.RUN_MODE }}/docker-compose.yaml"
     - name: Check OJDBC location test process group before upgrade
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_OJDBC_Location_Check_PG.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -126,7 +126,7 @@ runs:
         RESULTS_DIR: ${{ inputs.run-mode }}
     - name: Check OJDBC location test process group after upgrade
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_OJDBC_Location_Check_PG.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -138,7 +138,7 @@ runs:
         docker-compose-file: ".github/docker/${{ steps.prepare-env.outputs.RUN_MODE }}/docker-compose.yaml"
     - name: Run E2E upgrade test
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_Upgrade_E2E_Test.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -171,7 +171,7 @@ runs:
         RESULTS_DIR: ${{ inputs.run-mode }}
     - name: Run E2E restore test
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_Upgrade_Restore_Test.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
