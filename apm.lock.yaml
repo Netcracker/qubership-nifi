@@ -1,5 +1,5 @@
 lockfile_version: '1'
-generated_at: '2026-12-14T14:37:14.108331+00:00'
+generated_at: '2026-12-18T13:52:32.117411+00:00'
 apm_version: 0.35.0
 dependencies:
 - repo_url: _local/nifi-development-kit
@@ -107,7 +107,7 @@ dependencies:
     .cursor/rules/update-project-documentation.mdc: sha256:dad73340e07947efc24eb06c08e9f80e0b0fb15e069c2c8d32b19f7522e64bbe
   source: local
   local_path: ./agent-packages/qubership-nifi-docs-maintenance
-  content_hash: sha256:75a695440828f92ceadcf277b0ce641b849504e0b67ad50c8c71b206734bc9f0
+  content_hash: sha256:93a5d3907429928c5d5299d4316ae17a7f8c2430823a740a592ba2d2c60130c6
 - repo_url: _local/qubership-nifi-lint-hook
   name: qubership-nifi-lint-hook
   version: 1.0.1
