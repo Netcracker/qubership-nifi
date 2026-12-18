@@ -58,7 +58,7 @@ runs:
         RUN_MODE: ${{ inputs.run-mode }}
     - name: Run collection for setup policies
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'Setup_Access_Policies.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -71,7 +71,7 @@ runs:
     - name: Run collection for setup cluster policies
       if: ${{ startsWith(inputs.run-mode, 'cluster') }}
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'Setup_Cluster_Access_Policies.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -83,7 +83,7 @@ runs:
         docker-compose-file: ".github/docker/${{ inputs.run-mode }}/docker-compose.yaml"
     - name: Run basic nifi API tests
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_Basic_API_Tests.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -95,7 +95,7 @@ runs:
         docker-compose-file: ".github/docker/${{ inputs.run-mode }}/docker-compose.yaml"
     - name: Run processors nifi API tests
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'Check_Processor_API.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -108,7 +108,7 @@ runs:
     - name: Run configuration restore tests (Success case)
       if: ${{ !startsWith(inputs.run-mode, 'cluster') }}
       continue-on-error: true
-      uses: ./.github/actions/run-conf-restore-test
+      uses: $/.github/actions/run-conf-restore-test
       with:
         results-dir: '${{ inputs.run-mode }}'
         docker-compose-path: '.github/docker/${{ inputs.run-mode }}/docker-compose.yaml'
@@ -116,7 +116,7 @@ runs:
     - name: Run configuration restore tests (Error case)
       if: ${{ !startsWith(inputs.run-mode, 'cluster') }}
       continue-on-error: true
-      uses: ./.github/actions/run-conf-restore-test
+      uses: $/.github/actions/run-conf-restore-test
       with:
         results-dir: '${{ inputs.run-mode }}'
         docker-compose-path: '.github/docker/${{ inputs.run-mode }}/docker-compose.yaml'
@@ -124,7 +124,7 @@ runs:
     - name: Run E2E test
       if: ${{ inputs.run-mode == 'oidc' }}
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_E2E_API_Tests_NiFi_2.x.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -138,7 +138,7 @@ runs:
     - name: Run Qubership NAR test
       if: ${{ inputs.run-mode == 'oidc' || inputs.run-mode == 'oidc-quarkus' }}
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_Qubership_NAR_Tests_2.x.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -152,7 +152,7 @@ runs:
     - name: Run Cassandra NAR test
       if: ${{ inputs.run-mode == 'oidc-cassandra' }}
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_Cassandra_NAR_Tests_2.x.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -166,7 +166,7 @@ runs:
     - name: Run Kafka NAR test
       if: ${{ inputs.run-mode == 'oidc-kafka' }}
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_Kafka_NAR_Tests_2.x.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -180,7 +180,7 @@ runs:
     - name: Create OJDBC location test process group
       if: ${{ inputs.run-mode == 'oidc' }}
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_OJDBC_Location_Create_PG.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -193,7 +193,7 @@ runs:
     - name: Check that OJDBC location test process group fails to enable
       if: ${{ inputs.run-mode == 'oidc' }}
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_OJDBC_Location_Check_Not_Enabled.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -223,7 +223,7 @@ runs:
     - name: Check OJDBC location test process group after restart
       if: ${{ inputs.run-mode == 'oidc' }}
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_OJDBC_Location_Check_PG.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
