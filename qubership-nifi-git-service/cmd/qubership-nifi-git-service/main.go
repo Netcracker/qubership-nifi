@@ -1,0 +1,70 @@
+package main
+
+import (
+	"context"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/config"
+	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/controller"
+	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
+	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/gitprovider"
+	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/service"
+	"github.com/gofiber/fiber/v2"
+	fiberserver "github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v2"
+	"github.com/netcracker/qubership-core-lib-go-fiber-server-utils/v2/security"
+	"github.com/netcracker/qubership-core-lib-go/v3/configloader"
+	"github.com/netcracker/qubership-core-lib-go/v3/context-propagation/baseproviders"
+	"github.com/netcracker/qubership-core-lib-go/v3/context-propagation/ctxmanager"
+	"github.com/netcracker/qubership-core-lib-go/v3/logging"
+	_ "github.com/netcracker/qubership-core-lib-go/v3/memlimit"
+	"github.com/netcracker/qubership-core-lib-go/v3/serviceloader"
+)
+
+func main() {
+	configloader.InitWithSourcesArray(configloader.BasePropertySources())
+	logger := logging.GetLogger("main")
+	if err := run(); err != nil {
+		logger.Error("%s", err.Error())
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	ctxmanager.Register(baseproviders.Get())
+	serviceloader.Register(1, &security.DummyFiberServerSecurityMiddleware{})
+	app, err := fiberserver.New(fiber.Config{
+		BodyLimit:    entity.MaxFlowSize,
+		ErrorHandler: controller.APIErrorHandler,
+		ReadTimeout:  40 * time.Second,
+		WriteTimeout: 40 * time.Second,
+	}).Process()
+	if err != nil {
+		return err
+	}
+	var git service.FlowGitProvider
+	if cfg.Provider == "github" {
+		git = gitprovider.NewGitHub(cfg.APIURL, cfg.GitToken)
+	} else {
+		git = gitprovider.NewGitLab(cfg.APIURL, cfg.GitToken)
+	}
+	controller.RegisterBranchRoutes(app, service.NewBranches(cfg.Provider, cfg.Repository, git), cfg.ServiceToken)
+	controller.RegisterFlowRoutes(app, service.NewFlows(cfg.Provider, cfg.Repository, git), cfg.ServiceToken)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	listen := make(chan error, 1)
+	go func() { listen <- app.Listen(cfg.ListenAddr) }()
+	select {
+	case err := <-listen:
+		return err
+	case <-ctx.Done():
+		return app.ShutdownWithTimeout(40 * time.Second)
+	}
+}
