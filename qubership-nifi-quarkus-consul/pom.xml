@@ -50,7 +50,7 @@
         <quarkus.platform.version>3.40.2</quarkus.platform.version>
         <quarkus-plugin.version>3.40.2</quarkus-plugin.version>
         <core-quarkus-external-bom.version>1.2.3</core-quarkus-external-bom.version>
-        <netty.version>4.1.141.Final</netty.version>
+        <netty.version>4.1.142.Final</netty.version>
         <jackson.version>2.23.0</jackson.version>
         <!--test libraries versions-->
         <junit.jupiter.version>6.1.3</junit.jupiter.version>
