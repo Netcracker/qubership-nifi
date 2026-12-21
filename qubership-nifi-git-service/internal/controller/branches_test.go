@@ -22,37 +22,46 @@ const concurrentSHA = "2f6d2cc854d049fe950d6349edd8cadc43ca3ac2"
 const wantProviderErrorMessage = "The Git provider did not confirm the result."
 
 func TestBranchCreation(t *testing.T) {
+	const defaultRequestBody = `{"namespace":"orders-dev"}`
 	tests := []struct {
-		name        string
-		provider    string
-		repository  string
-		source      string
-		readBase    string
-		createPath  string
-		createError int
-		createBody  string
-		wantStatus  int
-		wantSHA     string
+		name          string
+		provider      string
+		repository    string
+		sourceSegment string
+		requestBody   string
+		readBase      string
+		createPath    string
+		createError   int
+		createBody    string
+		wantStatus    int
+		wantSHA       string
 	}{
 		{
-			name: "github pins the source SHA", provider: "github", repository: "owner/repo", source: "main",
+			name: "github pins the source SHA", provider: "github", repository: "owner/repo", sourceSegment: "main", requestBody: defaultRequestBody,
 			readBase: "/repos/owner/repo/branches/", createPath: "/repos/owner/repo/git/refs",
 			createBody: fmt.Sprintf(`{"object":{"sha":%q}}`, sourceSHA),
 			wantStatus: http.StatusCreated, wantSHA: sourceSHA,
 		},
 		{
-			name: "gitlab encodes a nested project path", provider: "gitlab", repository: "group/sub/repo", source: "master",
+			name: "gitlab encodes a nested project path", provider: "gitlab", repository: "group/sub/repo", sourceSegment: "master", requestBody: defaultRequestBody,
 			readBase: "/projects/group%2Fsub%2Frepo/repository/branches/", createPath: "/projects/group%2Fsub%2Frepo/repository/branches",
 			createBody: fmt.Sprintf(`{"commit":{"id":%q}}`, sourceSHA),
 			wantStatus: http.StatusCreated, wantSHA: sourceSHA,
 		},
 		{
-			name: "a racing request uses the observed tip", provider: "github", repository: "owner/repo", source: "main",
+			name: "gitlab encodes a slash in the source branch", provider: "gitlab", repository: "group/sub/repo",
+			sourceSegment: "release%2F2026.12", requestBody: `{"namespace":"orders-dev","sourceBranch":"release/2026.12"}`,
+			readBase: "/projects/group%2Fsub%2Frepo/repository/branches/", createPath: "/projects/group%2Fsub%2Frepo/repository/branches",
+			createBody: fmt.Sprintf(`{"commit":{"id":%q}}`, sourceSHA),
+			wantStatus: http.StatusCreated, wantSHA: sourceSHA,
+		},
+		{
+			name: "a racing request uses the observed tip", provider: "github", repository: "owner/repo", sourceSegment: "main", requestBody: defaultRequestBody,
 			readBase: "/repos/owner/repo/branches/", createPath: "/repos/owner/repo/git/refs",
 			createError: http.StatusUnprocessableEntity, wantStatus: http.StatusOK, wantSHA: concurrentSHA,
 		},
 		{
-			name: "an unconfirmed write is checked", provider: "gitlab", repository: "group/sub/repo", source: "master",
+			name: "an unconfirmed write is checked", provider: "gitlab", repository: "group/sub/repo", sourceSegment: "master", requestBody: defaultRequestBody,
 			readBase: "/projects/group%2Fsub%2Frepo/repository/branches/", createPath: "/projects/group%2Fsub%2Frepo/repository/branches",
 			createError: http.StatusBadGateway, wantStatus: http.StatusOK, wantSHA: concurrentSHA,
 		},
@@ -76,7 +85,7 @@ func TestBranchCreation(t *testing.T) {
 						return
 					}
 					writeProviderResponse(t, w, fmt.Sprintf(`{"commit":{%q:%q}}`, commitSHAField, tt.wantSHA))
-				case r.Method == http.MethodGet && r.URL.EscapedPath() == tt.readBase+tt.source:
+				case r.Method == http.MethodGet && r.URL.EscapedPath() == tt.readBase+tt.sourceSegment:
 					writeProviderResponse(t, w, fmt.Sprintf(`{"commit":{%q:%q}}`, commitSHAField, sourceSHA))
 				case r.Method == http.MethodPost && r.URL.EscapedPath() == tt.createPath:
 					assertCreateBranchRequest(t, r, tt.provider, target)
@@ -107,7 +116,7 @@ func TestBranchCreation(t *testing.T) {
 				Provider: tt.provider, Repository: tt.repository, BranchName: target,
 				CommitSHA: tt.wantSHA, BranchCreated: tt.wantStatus == http.StatusCreated,
 			}
-			response := callBranches(t, app, "service-token", `{"namespace":"orders-dev"}`)
+			response := callBranches(t, app, "service-token", tt.requestBody)
 			assertBranchResponse(t, response, tt.wantStatus, want)
 
 			want.BranchCreated = false
@@ -305,7 +314,7 @@ func TestBranchProviderErrors(t *testing.T) {
 	}
 }
 
-func TestProviderAuthenticationFailureIdentifiesOperation(t *testing.T) {
+func TestProviderAccessFailureIdentifiesOperation(t *testing.T) {
 	type providerStep struct {
 		method string
 		path   string
@@ -319,60 +328,152 @@ func TestProviderAuthenticationFailureIdentifiesOperation(t *testing.T) {
 	const readingBranch = "reading the branch"
 
 	targetMissing := providerStep{http.MethodGet, targetPath, http.StatusNotFound, ""}
+	sourceMissing := providerStep{http.MethodGet, sourcePath, http.StatusNotFound, ""}
 	sourceFound := providerStep{http.MethodGet, sourcePath, http.StatusOK, fmt.Sprintf(`{"commit":{"sha":%q}}`, sourceSHA)}
-	targetUnauthorized := providerStep{http.MethodGet, targetPath, http.StatusUnauthorized, ""}
+	repositoryFound := providerStep{http.MethodGet, repositoryPath, http.StatusOK, ""}
+	writeFailed := providerStep{http.MethodPost, createPath, http.StatusBadGateway, ""}
+	readForbidden := apiError{http.StatusForbidden, "PROVIDER_ACCESS_FORBIDDEN", "The Git provider denied access while reading the branch. Ask the service operator to check repository read permissions for GIT_TOKEN."}
+	repositoryForbidden := apiError{http.StatusForbidden, "PROVIDER_ACCESS_FORBIDDEN", "The Git provider denied access while checking the repository. Ask the service operator to check repository read permissions for GIT_TOKEN."}
+	writeForbidden := apiError{http.StatusForbidden, "BRANCH_CREATION_FORBIDDEN", "The configured Git credentials or repository rules forbid branch creation."}
 	tests := []struct {
 		name      string
 		steps     []providerStep
+		method    string
+		path      string
 		operation string
+		want      apiError
 	}{
-		{"initial branch lookup", []providerStep{targetUnauthorized}, readingBranch},
-		{"repository lookup", []providerStep{
-			targetMissing,
-			{http.MethodGet, sourcePath, http.StatusNotFound, ""},
-			{http.MethodGet, repositoryPath, http.StatusUnauthorized, ""},
-		}, "checking the repository"},
-		{"branch creation", []providerStep{
-			targetMissing, sourceFound,
-			{http.MethodPost, createPath, http.StatusUnauthorized, ""},
-		}, "creating the branch"},
-		{"branch confirmation", []providerStep{
-			targetMissing, sourceFound,
-			{http.MethodPost, createPath, http.StatusBadGateway, ""},
-			targetUnauthorized,
-		}, readingBranch},
+		{"initial branch lookup", nil, http.MethodGet, targetPath, readingBranch, readForbidden},
+		{"source branch lookup", []providerStep{targetMissing}, http.MethodGet, sourcePath, readingBranch, readForbidden},
+		{"repository lookup", []providerStep{targetMissing, sourceMissing}, http.MethodGet, repositoryPath, "checking the repository", repositoryForbidden},
+		{"branch creation", []providerStep{targetMissing, sourceFound}, http.MethodPost, createPath, "creating the branch", writeForbidden},
+		{"branch confirmation after failed write", []providerStep{targetMissing, sourceFound, writeFailed}, http.MethodGet, targetPath, readingBranch, readForbidden},
+		{"branch confirmation after missing source", []providerStep{targetMissing, sourceMissing, repositoryFound}, http.MethodGet, targetPath, readingBranch, readForbidden},
+	}
+	for _, tt := range tests {
+		for _, failure := range []struct {
+			name   string
+			status int
+			want   apiError
+		}{
+			{"authentication", http.StatusUnauthorized, apiError{
+				status: http.StatusBadGateway,
+				Code:   "PROVIDER_AUTHENTICATION_FAILED",
+				Message: "The Git provider rejected the credentials while " + tt.operation +
+					". Ask the service operator to check GIT_TOKEN.",
+			}},
+			{"permission", http.StatusForbidden, tt.want},
+		} {
+			t.Run(tt.name+"/"+failure.name, func(t *testing.T) {
+				steps := append(append([]providerStep(nil), tt.steps...), providerStep{tt.method, tt.path, failure.status, ""})
+				var calls atomic.Int32
+				provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					index := int(calls.Add(1)) - 1
+					if index >= len(steps) {
+						t.Errorf("unexpected provider request: %s %s", r.Method, r.URL.Path)
+						w.WriteHeader(http.StatusInternalServerError)
+						return
+					}
+					step := steps[index]
+					if r.Method != step.method || r.URL.Path != step.path {
+						t.Errorf("provider request = %s %s, want %s %s", r.Method, r.URL.Path, step.method, step.path)
+					}
+					w.WriteHeader(step.status)
+					writeProviderResponse(t, w, step.body)
+				}))
+				defer provider.Close()
+				app := fiber.New()
+				branches := service.NewBranches("github", "owner/repo", gitprovider.NewGitHub(provider.URL, "git-token"))
+				RegisterBranchRoutes(app, branches, "service-token")
+
+				response := callBranches(t, app, "service-token", `{"namespace":"orders-dev"}`)
+				assertAPIError(t, response, failure.want)
+				if got := int(calls.Load()); got != len(steps) {
+					t.Errorf("provider calls = %d, want %d", got, len(steps))
+				}
+			})
+		}
+	}
+}
+
+func TestBranchCreationRuleViolationSkipsConfirmation(t *testing.T) {
+	tests := []struct {
+		name           string
+		provider       string
+		repository     string
+		targetPath     string
+		sourcePath     string
+		sourceResponse string
+		createPath     string
+		createStatus   int
+		createResponse string
+	}{
+		{
+			name: "gitlab HTTP 400 protected branch", provider: "gitlab", repository: "group/sub/repo",
+			targetPath:     "/projects/group%2Fsub%2Frepo/repository/branches/nifi-orders-dev",
+			sourcePath:     "/projects/group%2Fsub%2Frepo/repository/branches/master",
+			sourceResponse: fmt.Sprintf(`{"commit":{"id":%q}}`, sourceSHA),
+			createPath:     "/projects/group%2Fsub%2Frepo/repository/branches",
+			createStatus:   http.StatusBadRequest,
+			createResponse: `{"message":"You are not allowed to create this protected branch."}`,
+		},
+		{
+			name: "github HTTP 422 repository rule", provider: "github", repository: "owner/repo",
+			targetPath:     "/repos/owner/repo/branches/nifi-orders-dev",
+			sourcePath:     "/repos/owner/repo/branches/main",
+			sourceResponse: fmt.Sprintf(`{"commit":{"sha":%q}}`, sourceSHA),
+			createPath:     "/repos/owner/repo/git/refs",
+			createStatus:   http.StatusUnprocessableEntity,
+			createResponse: `{"message":"Repository rule violations found."}`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			steps := []struct {
+				method string
+				path   string
+				status int
+				body   string
+			}{
+				{http.MethodGet, tt.targetPath, http.StatusNotFound, ""},
+				{http.MethodGet, tt.sourcePath, http.StatusOK, tt.sourceResponse},
+				{http.MethodPost, tt.createPath, tt.createStatus, tt.createResponse},
+			}
 			var calls atomic.Int32
 			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				index := int(calls.Add(1)) - 1
-				if index >= len(tt.steps) {
-					t.Errorf("unexpected provider request: %s %s", r.Method, r.URL.Path)
+				if index >= len(steps) {
+					t.Errorf("unexpected request after branch creation was forbidden: %s %s", r.Method, r.URL.EscapedPath())
 					w.WriteHeader(http.StatusInternalServerError)
 					return
 				}
-				step := tt.steps[index]
-				if r.Method != step.method || r.URL.Path != step.path {
-					t.Errorf("provider request = %s %s, want %s %s", r.Method, r.URL.Path, step.method, step.path)
+				step := steps[index]
+				if r.Method != step.method || r.URL.EscapedPath() != step.path {
+					t.Errorf("provider request = %s %s, want %s %s", r.Method, r.URL.EscapedPath(), step.method, step.path)
 				}
 				w.WriteHeader(step.status)
 				writeProviderResponse(t, w, step.body)
 			}))
 			defer provider.Close()
+
+			var git service.GitProvider
+			if tt.provider == "gitlab" {
+				git = gitprovider.NewGitLab(provider.URL, "git-token")
+			} else {
+				git = gitprovider.NewGitHub(provider.URL, "git-token")
+			}
 			app := fiber.New()
-			branches := service.NewBranches("github", "owner/repo", gitprovider.NewGitHub(provider.URL, "git-token"))
+			branches := service.NewBranches(tt.provider, tt.repository, git)
 			RegisterBranchRoutes(app, branches, "service-token")
 
 			response := callBranches(t, app, "service-token", `{"namespace":"orders-dev"}`)
 			assertAPIError(t, response, apiError{
-				status: http.StatusBadGateway,
-				Code:   "PROVIDER_AUTHENTICATION_FAILED",
-				Message: "The Git provider rejected the credentials while " + tt.operation +
-					". Ask the service operator to check GIT_TOKEN.",
+				status:  http.StatusForbidden,
+				Code:    "BRANCH_CREATION_FORBIDDEN",
+				Message: "The configured Git credentials or repository rules forbid branch creation.",
 			})
-			if got := int(calls.Load()); got != len(tt.steps) {
-				t.Errorf("provider calls = %d, want %d", got, len(tt.steps))
+			if got := int(calls.Load()); got != len(steps) {
+				t.Errorf("provider calls = %d, want %d", got, len(steps))
 			}
 		})
 	}
@@ -389,7 +490,7 @@ func TestGitHubBranchLookupRateLimit(t *testing.T) {
 		{"exhausted primary limit", "0", "Forbidden", apiError{http.StatusBadGateway, "PROVIDER_ERROR", wantProviderErrorMessage}},
 		{"primary limit message with quota left", "250", "API rate limit exceeded.", apiError{http.StatusBadGateway, "PROVIDER_ERROR", wantProviderErrorMessage}},
 		{"primary limit message without quota header", "", "API rate limit exceeded.", apiError{http.StatusBadGateway, "PROVIDER_ERROR", wantProviderErrorMessage}},
-		{"permission denied with primary quota left", "250", "Resource not accessible by integration", apiError{http.StatusForbidden, "BRANCH_CREATION_FORBIDDEN", "The configured Git credentials or repository rules forbid branch creation."}},
+		{"permission denied with primary quota left", "250", "Resource not accessible by integration", apiError{http.StatusForbidden, "PROVIDER_ACCESS_FORBIDDEN", "The Git provider denied access while reading the branch. Ask the service operator to check repository read permissions for GIT_TOKEN."}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

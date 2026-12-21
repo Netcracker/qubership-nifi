@@ -96,7 +96,7 @@ func (api gitAPI) requestWithAccept(ctx context.Context, operation, method, path
 		} else {
 			logger.ErrorC(ctx, "Git provider %s returned HTTP %d for %s", api.provider, status, operation)
 		}
-		return response.Header, api.upstreamFailure(operation, response)
+		return response.Header, api.upstreamFailure(operation, method, response)
 	}
 	if result == nil {
 		_, err = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
@@ -117,7 +117,7 @@ func (api gitAPI) requestWithAccept(ctx context.Context, operation, method, path
 	return response.Header, err
 }
 
-func (api gitAPI) upstreamFailure(operation string, response *http.Response) error {
+func (api gitAPI) upstreamFailure(operation, method string, response *http.Response) error {
 	status := response.StatusCode
 	switch status {
 	case http.StatusNotFound:
@@ -133,7 +133,7 @@ func (api gitAPI) upstreamFailure(operation string, response *http.Response) err
 		if rateLimitMessage(response.Body) {
 			return entity.ErrGitRateLimited
 		}
-		return entity.ErrBranchForbidden
+		return &entity.GitPermissionError{Operation: operation, Write: method != http.MethodGet && method != http.MethodHead}
 	case http.StatusBadRequest, http.StatusUnprocessableEntity:
 		data, readErr := io.ReadAll(io.LimitReader(response.Body, 4096))
 		if readErr != nil {
@@ -142,7 +142,7 @@ func (api gitAPI) upstreamFailure(operation string, response *http.Response) err
 		message := strings.ToLower(string(data))
 		for _, reason := range []string{"protected branch", "repository rule", "not allowed to create", "not allowed to push"} {
 			if strings.Contains(message, reason) {
-				return entity.ErrBranchForbidden
+				return &entity.GitPermissionError{Operation: operation, Write: method != http.MethodGet && method != http.MethodHead}
 			}
 		}
 	}

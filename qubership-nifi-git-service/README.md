@@ -19,10 +19,12 @@ Run `go run ./cmd/qubership-nifi-git-service` from this directory with Go 1.26.5
 | --- | --- |
 | `GIT_PROVIDER` | `github` or `gitlab`. |
 | `GIT_API_URL` | HTTPS API base, such as `https://api.github.com`, `https://github.example.com/api/v3`, or `https://gitlab.example.com/api/v4`. |
-| `GIT_DEFAULT_REPOSITORY` | Target repository for this deployment, such as `owner/repo` for GitHub or `group/subgroup/project` for GitLab. |
+| `GIT_REPOSITORY` | Target repository for this deployment, such as `owner/repo` for GitHub or `group/subgroup/project` for GitLab. |
 | `GIT_TOKEN` | Git provider token with permission to read the repository, create branches, and commit files. |
 | `SERVICE_TOKEN` | Bearer token that clients send to this service. |
 | `LISTEN_ADDR` | Optional listen address. Defaults to `:8080`. |
+
+## Create a namespace branch
 
 Clients send `POST /api/v1/branches` with `Content-Type: application/json`
 and `Authorization: Bearer <service-token>`. Example body:
@@ -31,12 +33,27 @@ and `Authorization: Bearer <service-token>`. Example body:
 {"namespace":"orders-dev"}
 ```
 
-The service creates `nifi-orders-dev` and returns HTTP 201. If the branch
-already exists, it returns HTTP 200 with the observed tip SHA. The optional
-`sourceBranch` defaults to `main` for GitHub and `master` for GitLab when
-creating a branch. Every request uses the repository set by
-`GIT_DEFAULT_REPOSITORY`. Sending a `repository` field returns HTTP 400
-with `INVALID_REQUEST`.
+The service creates `nifi-orders-dev` and returns HTTP 201 with `branchCreated: true`.
+If the service finds the target branch already exists, including after a
+concurrent or unconfirmed creation attempt, it returns HTTP 200 with
+`branchCreated: false` and the observed tip SHA. The optional `sourceBranch`
+defaults to `main` for GitHub and `master` for GitLab when creating a branch.
+Every request uses the repository set by `GIT_REPOSITORY`. Sending a
+`repository` field returns HTTP 400 with `INVALID_REQUEST`.
+
+Example HTTP 201 response for a GitLab repository:
+
+```json
+{
+  "provider": "gitlab",
+  "repository": "platform/data/nifi-flows",
+  "branchName": "nifi-orders-dev",
+  "commitSha": "2f6d2cc854d049fe950d6349edd8cadc43ca3ac2",
+  "branchCreated": true
+}
+```
+
+The `commitSha` identifies the observed commit at the tip of the target branch.
 
 Use the following branch naming rules.
 
@@ -45,6 +62,32 @@ Use the following branch naming rules.
   For example, `orders-dev` is valid.
 - `sourceBranch` must be a short Git branch name of 1 to 1024 bytes, such as
   `release/2026.12`. Omit the `refs/heads/` prefix.
+
+### Error responses
+
+JSON error responses contain a machine-readable `code` and a human-readable
+`message`. For example, HTTP 404 when the source branch is missing:
+
+```json
+{
+  "code": "SOURCE_BRANCH_NOT_FOUND",
+  "message": "The source branch could not be found."
+}
+```
+
+| HTTP status | Error code | Meaning and action |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | Correct the JSON body or invalid fields, and set `Content-Type` to `application/json`. |
+| 401 | `UNAUTHENTICATED` | Send a valid service token in the Bearer authorization header. |
+| 403 | `PROVIDER_ACCESS_FORBIDDEN` | The Git provider denied a read. Check repository read permissions for `GIT_TOKEN`. |
+| 403 | `BRANCH_CREATION_FORBIDDEN` | The Git provider denied branch creation. Check token permissions and repository rules. |
+| 404 | `REPOSITORY_NOT_FOUND` | Check the configured `GIT_REPOSITORY` and whether the Git token can access it. |
+| 404 | `SOURCE_BRANCH_NOT_FOUND` | Check that the supplied or default source branch exists. |
+| 413 | None (plain text) | Reduce the request body to at most 8 KiB in both transmitted and decoded form. |
+| 502 | `PROVIDER_AUTHENTICATION_FAILED` | The Git provider rejected its credentials. Ask the service operator to check `GIT_TOKEN`. |
+| 502 | `PROVIDER_ERROR` | The Git provider failed, rate-limited the request, or did not confirm the result. Check provider availability and retry after any rate limit resets. |
+
+The HTTP 413 response uses a plain-text body (`Request Entity Too Large`).
 
 ## Import a single flow version
 
@@ -67,7 +110,7 @@ Uncompressed JSON and a single gzip, deflate, Brotli, or zstd content coding
 are supported.
 
 The parent and all child flows must reside in the same repository and branch.
-For an import, the shared repository is `GIT_DEFAULT_REPOSITORY` and the shared
+For an import, the shared repository is `GIT_REPOSITORY` and the shared
 branch is `nifi-<namespace>`. The service resolves each `versionedFlowCoordinates`
 reference in that branch, including references with a different source branch.
 It updates `branch` and `version` to the shared branch and the confirmed commit

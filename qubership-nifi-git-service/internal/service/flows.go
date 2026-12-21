@@ -139,7 +139,8 @@ func (s Flows) targetHead(ctx context.Context, target entity.FlowImportResponse)
 
 func terminalGitError(err error) bool {
 	var authError *entity.GitAuthenticationError
-	return errors.As(err, &authError) || errors.Is(err, entity.ErrBranchForbidden) ||
+	var permissionError *entity.GitPermissionError
+	return errors.As(err, &authError) || errors.As(err, &permissionError) ||
 		errors.Is(err, entity.ErrGitRateLimited)
 }
 

@@ -104,6 +104,7 @@ func writeFlowError(c *fiber.Ctx, failure apiError, reference map[string]any) er
 
 func flowError(err error) apiError {
 	var authError *entity.GitAuthenticationError
+	var permissionError *entity.GitPermissionError
 	switch {
 	case errors.As(err, &authError):
 		return gitAuthenticationError(authError)
@@ -115,7 +116,7 @@ func flowError(err error) apiError {
 		return repositoryNotFound
 	case errors.Is(err, entity.ErrTargetBranchNotFound):
 		return apiError{404, "TARGET_BRANCH_NOT_FOUND", "The target namespace branch could not be found."}
-	case errors.Is(err, entity.ErrBranchForbidden):
+	case errors.As(err, &permissionError):
 		return apiError{403, "IMPORT_FORBIDDEN", "The configured Git credentials or repository rules forbid this import."}
 	case errors.Is(err, entity.ErrTargetBranchChanged):
 		return apiError{409, "TARGET_BRANCH_CHANGED", "The verified Git snapshot or confirmed import commit is no longer reachable from the target branch. Retry the import."}

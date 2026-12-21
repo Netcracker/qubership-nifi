@@ -126,13 +126,22 @@ func logAPIError(c *fiber.Ctx, route string, failure apiError) {
 
 func branchError(err error) apiError {
 	var authError *entity.GitAuthenticationError
+	var permissionError *entity.GitPermissionError
 	switch {
 	case errors.As(err, &authError):
 		return gitAuthenticationError(authError)
 	case errors.Is(err, entity.ErrInvalidBranchRequest):
 		return invalidRequest
-	case errors.Is(err, entity.ErrBranchForbidden):
-		return forbidden
+	case errors.As(err, &permissionError):
+		if permissionError.Write {
+			return forbidden
+		}
+		return apiError{
+			status: http.StatusForbidden,
+			Code:   "PROVIDER_ACCESS_FORBIDDEN",
+			Message: "The Git provider denied access while " + permissionError.Operation +
+				". Ask the service operator to check repository read permissions for GIT_TOKEN.",
+		}
 	case errors.Is(err, entity.ErrRepositoryNotFound):
 		return repositoryNotFound
 	case errors.Is(err, entity.ErrSourceBranchNotFound):
