@@ -1,3 +1,4 @@
+// Package controller exposes the Git service HTTP API and validates incoming requests.
 package controller
 
 import (
@@ -31,6 +32,7 @@ type optionalString struct {
 	value *string
 }
 
+// UnmarshalJSON rejects explicit null values so callers can distinguish them from omitted fields.
 func (field *optionalString) UnmarshalJSON(data []byte) error {
 	var value *string
 	if err := json.Unmarshal(data, &value); err != nil {
@@ -60,6 +62,7 @@ var (
 	providerError      = apiError{http.StatusBadGateway, "PROVIDER_ERROR", "The Git provider did not confirm the result."}
 )
 
+// RegisterBranchRoutes registers the branch creation endpoint with bearer token authentication.
 func RegisterBranchRoutes(app *fiber.App, branches service.Branches, serviceToken string) {
 	app.Post("/api/v1/branches", createBranch(branches, serviceToken))
 }

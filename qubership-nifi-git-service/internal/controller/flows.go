@@ -30,6 +30,7 @@ func APIErrorHandler(c *fiber.Ctx, err error) error {
 	return fiber.DefaultErrorHandler(c, err)
 }
 
+// RegisterFlowRoutes registers the flow import endpoint with bearer token authentication.
 func RegisterFlowRoutes(app *fiber.App, flows service.Flows, serviceToken string) {
 	handler := importFlow(flows, serviceToken)
 	app.Post(importRoute, handler)
@@ -125,7 +126,7 @@ func flowError(err error) apiError {
 	case errors.Is(err, entity.ErrChildFlowNotFound):
 		return apiError{422, "CHILD_FLOW_NOT_FOUND", "The referenced child flow could not be found in the configured repository."}
 	case errors.Is(err, entity.ErrChildFlowVersionNotFound):
-		return apiError{422, "CHILD_FLOW_VERSION_NOT_FOUND", "The required version of the referenced child flow could not be found."}
+		return apiError{422, "CHILD_FLOW_VERSION_NOT_FOUND", "Could not find a commit for the referenced child flow on the target branch."}
 	case errors.Is(err, entity.ErrGitRateLimited):
 		return apiError{502, "PROVIDER_ERROR", "The Git provider rate limit was exceeded. Retry after the limit resets."}
 	default:

@@ -15,6 +15,7 @@ type childCoordinates struct {
 	version  string
 }
 
+// resolveChildren updates child coordinates only after all referenced files resolve at head.
 func (s Flows) resolveChildren(ctx context.Context, target entity.FlowImportResponse, head string, flow map[string]any) error {
 	var coordinates []childCoordinates
 	err := visitCoordinates(flow, func(fields map[string]any) error {
@@ -52,6 +53,7 @@ func (s Flows) resolveChildren(ctx context.Context, target entity.FlowImportResp
 	return nil
 }
 
+// visitCoordinates visits non-null versionedFlowCoordinates objects in deterministic order.
 func visitCoordinates(value any, visit func(map[string]any) error) error {
 	switch node := value.(type) {
 	case map[string]any:

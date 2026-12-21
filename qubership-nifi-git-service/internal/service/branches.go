@@ -1,3 +1,4 @@
+// Package service manages namespace branches and NiFi flow imports through Git providers.
 package service
 
 import (
@@ -7,12 +8,16 @@ import (
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
 )
 
+// GitProvider supplies repository and branch operations. Missing resources return [entity.ErrGitNotFound].
 type GitProvider interface {
 	CheckRepository(context.Context, string) error
+	// BranchSHA returns the validated full commit SHA at the branch tip.
 	BranchSHA(context.Context, string, string) (string, error)
+	// CreateBranch creates a branch at the supplied commit and returns its confirmed SHA.
 	CreateBranch(context.Context, string, string, string) (string, error)
 }
 
+// Branches manages namespace branches in a configured repository.
 type Branches struct {
 	providerName  string
 	repository    string
@@ -20,6 +25,7 @@ type Branches struct {
 	git           GitProvider
 }
 
+// NewBranches uses main as the default source branch, or master for GitLab.
 func NewBranches(provider, repository string, git GitProvider) Branches {
 	source := "main"
 	if provider == "gitlab" {
@@ -28,6 +34,7 @@ func NewBranches(provider, repository string, git GitProvider) Branches {
 	return Branches{providerName: provider, repository: repository, defaultSource: source, git: git}
 }
 
+// Ensure returns the nifi-<namespace> branch, creating it from the source branch if needed.
 func (s Branches) Ensure(ctx context.Context, request entity.BranchRequest) (entity.BranchResponse, error) {
 	target := entity.BranchResponse{
 		Provider:   s.providerName,

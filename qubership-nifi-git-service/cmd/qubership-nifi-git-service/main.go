@@ -1,3 +1,4 @@
+// qubership-nifi-git-service exposes HTTP endpoints for managing NiFi flows and branches in Git.
 package main
 
 import (
@@ -23,6 +24,7 @@ import (
 	"github.com/netcracker/qubership-core-lib-go/v3/serviceloader"
 )
 
+// main logs service failures and exits with status 1.
 func main() {
 	configloader.InitWithSourcesArray(configloader.BasePropertySources())
 	logger := logging.GetLogger("main")
@@ -32,6 +34,7 @@ func main() {
 	}
 }
 
+// run serves requests until the listener fails or the process receives a shutdown signal.
 func run() error {
 	cfg, err := config.Load()
 	if err != nil {

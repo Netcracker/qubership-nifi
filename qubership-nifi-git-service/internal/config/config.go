@@ -1,3 +1,4 @@
+// Package config loads and validates the Git service settings.
 package config
 
 import (
@@ -9,6 +10,7 @@ import (
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
 )
 
+// Settings holds the connection, authentication, and listener settings for the service.
 type Settings struct {
 	Provider     string
 	APIURL       string
@@ -18,6 +20,7 @@ type Settings struct {
 	ListenAddr   string
 }
 
+// Load validates settings from environment variables and defaults the listen address to :8080.
 func Load() (Settings, error) {
 	cfg := Settings{
 		Provider:     os.Getenv("GIT_PROVIDER"),

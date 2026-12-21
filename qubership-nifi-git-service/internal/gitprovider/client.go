@@ -1,3 +1,4 @@
+// Package gitprovider implements GitHub and GitLab REST operations for the Git service.
 package gitprovider
 
 import (
@@ -55,6 +56,7 @@ func (api gitAPI) requestWithHeaders(ctx context.Context, operation, method, pat
 	return api.requestWithAccept(ctx, operation, method, path, body, result, "application/json")
 }
 
+// requestWithAccept limits response bodies to 64 MiB when a JSON result is requested.
 func (api gitAPI) requestWithAccept(ctx context.Context, operation, method, path string, body any, result any, accept string) (http.Header, error) {
 	var payload io.Reader
 	if body != nil {

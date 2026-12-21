@@ -6,8 +6,10 @@ import (
 	"net/url"
 )
 
+// GitLab implements Git operations through the GitLab REST API.
 type GitLab struct{ gitAPI }
 
+// NewGitLab creates a GitLab client for the given API base URL and token.
 func NewGitLab(baseURL, token string) GitLab {
 	return GitLab{newAPI("gitlab", baseURL, token)}
 }

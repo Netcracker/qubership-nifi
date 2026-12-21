@@ -7,8 +7,10 @@ import (
 	"strings"
 )
 
+// GitHub implements Git operations through the GitHub REST API.
 type GitHub struct{ gitAPI }
 
+// NewGitHub creates a GitHub client for the given API base URL and token.
 func NewGitHub(baseURL, token string) GitHub {
 	return GitHub{newAPI("github", baseURL, token)}
 }

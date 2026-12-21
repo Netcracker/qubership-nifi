@@ -209,6 +209,7 @@ func (api GitHub) githubTreeEntrySHA(ctx context.Context, base, ref, path string
 	return "", entity.ErrGitProvider
 }
 
+// FileMetadata returns the verified blob identifier of a regular file at ref.
 func (api GitHub) FileMetadata(ctx context.Context, repository, ref, path string) (entity.GitFile, error) {
 	file, err := api.fileContent(ctx, repository, ref, path)
 	return entity.GitFile{BlobSHA: file.SHA}, err
@@ -245,6 +246,7 @@ func (api GitHub) readBlob(ctx context.Context, base, sha string) (entity.GitFil
 	return entity.GitFile{Content: data, BlobSHA: sha}, err
 }
 
+// FileVersion returns the most recent commit that changed path at ref.
 func (api GitHub) FileVersion(ctx context.Context, repository, ref, path string, _ entity.GitFile) (string, error) {
 	query := url.Values{"sha": {ref}, "path": {path}, "per_page": {"1"}}
 	var commits []struct{ SHA string }
@@ -258,9 +260,10 @@ func (api GitHub) FileVersion(ctx context.Context, repository, ref, path string,
 	return api.checkedSHA(ctx, readCommit, commits[0].SHA, nil)
 }
 
-func (api GitHub) WriteFile(ctx context.Context, repository, branch, path string, data []byte, previous *entity.GitFile) (entity.GitCommit, error) {
+// WriteFile creates a file when previous is nil or uses its blob SHA for an update.
+func (api GitHub) WriteFile(ctx context.Context, repository, branch, path, message string, data []byte, previous *entity.GitFile) (entity.GitCommit, error) {
 	body := map[string]string{
-		"message": "Import NiFi flow " + path,
+		"message": message,
 		"branch":  branch,
 		"content": base64.StdEncoding.EncodeToString(data),
 	}
@@ -287,6 +290,7 @@ func gitlabFilePath(base, ref, path string) string {
 	return base + "/files/" + url.PathEscape(path) + "?" + query.Encode()
 }
 
+// FileMetadata returns the verified blob and last commit identifiers of a regular file at ref.
 func (api GitLab) FileMetadata(ctx context.Context, repository, ref, path string) (entity.GitFile, error) {
 	base := gitlabProject(repository) + "/repository"
 	headers, err := api.requestWithHeaders(ctx, readFile, http.MethodHead, gitlabFilePath(base, ref, path), nil, nil)
@@ -404,6 +408,7 @@ func (api GitLab) gitlabTreeEntry(ctx context.Context, base, ref, parent, path s
 	}
 }
 
+// FileVersion returns the validated last commit SHA from the supplied file metadata.
 func (api GitLab) FileVersion(_ context.Context, _, _, _ string, file entity.GitFile) (string, error) {
 	if !entity.ValidGitSHA(file.LastCommitSHA) {
 		return "", entity.ErrGitProvider
@@ -411,7 +416,8 @@ func (api GitLab) FileVersion(_ context.Context, _, _, _ string, file entity.Git
 	return file.LastCommitSHA, nil
 }
 
-func (api GitLab) WriteFile(ctx context.Context, repository, branch, path string, data []byte, previous *entity.GitFile) (entity.GitCommit, error) {
+// WriteFile creates a file when previous is nil or uses its last commit SHA for an update.
+func (api GitLab) WriteFile(ctx context.Context, repository, branch, path, message string, data []byte, previous *entity.GitFile) (entity.GitCommit, error) {
 	action := map[string]string{
 		"action":    "create",
 		"file_path": path,
@@ -426,7 +432,7 @@ func (api GitLab) WriteFile(ctx context.Context, repository, branch, path string
 		Branch        string              `json:"branch"`
 		CommitMessage string              `json:"commit_message"`
 		Actions       []map[string]string `json:"actions"`
-	}{branch, "Import NiFi flow " + path, []map[string]string{action}}
+	}{branch, message, []map[string]string{action}}
 	var result struct {
 		ID        string
 		ParentIDs []string `json:"parent_ids"`

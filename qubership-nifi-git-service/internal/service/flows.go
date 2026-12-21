@@ -8,25 +8,34 @@ import (
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
 )
 
+// FlowGitProvider adds regular file and commit operations to [GitProvider].
 type FlowGitProvider interface {
 	GitProvider
+	// ReadFile returns the contents and metadata of a regular file at a commit.
 	ReadFile(context.Context, string, string, string) (entity.GitFile, error)
+	// FileMetadata returns file identifiers without requiring the file contents.
 	FileMetadata(context.Context, string, string, string) (entity.GitFile, error)
+	// FileVersion returns the latest commit that changed the file at the given revision.
 	FileVersion(context.Context, string, string, string, entity.GitFile) (string, error)
-	WriteFile(context.Context, string, string, string, []byte, *entity.GitFile) (entity.GitCommit, error)
+	// WriteFile creates a file when previous metadata is nil, or updates it using that metadata.
+	WriteFile(context.Context, string, string, string, string, []byte, *entity.GitFile) (entity.GitCommit, error)
+	// IsAncestor reports whether the ancestor commit is reachable from the descendant.
 	IsAncestor(context.Context, string, string, string) (bool, error)
 }
 
+// Flows imports snapshots into namespace branches in a configured repository.
 type Flows struct {
 	providerName string
 	repository   string
 	git          FlowGitProvider
 }
 
+// NewFlows binds imports to the specified Git provider and repository.
 func NewFlows(provider, repository string, git FlowGitProvider) Flows {
 	return Flows{providerName: provider, repository: repository, git: git}
 }
 
+// Import resolves child references at the target branch head and commits the snapshot if it differs.
 func (s Flows) Import(ctx context.Context, request entity.FlowImportRequest) (entity.FlowImportResponse, error) {
 	if !entity.ValidNamespace(request.Namespace) || !entity.ValidFlowSegment(request.BucketName) ||
 		!entity.ValidFlowName(request.FlowName) || request.Flow == nil {
@@ -66,6 +75,7 @@ func (s Flows) Import(ctx context.Context, request entity.FlowImportRequest) (en
 	return entity.FlowImportResponse{}, entity.ErrGitProvider
 }
 
+// importAtHead returns a new head for retry when an import must be resolved against a newer snapshot.
 func (s Flows) importAtHead(ctx context.Context, target entity.FlowImportResponse, original []byte, head string) (entity.FlowImportResponse, string, error) {
 	flow, err := entity.DecodeFlow(original)
 	if err != nil {
@@ -79,11 +89,15 @@ func (s Flows) importAtHead(ctx context.Context, target entity.FlowImportRespons
 	var current *entity.GitFile
 	switch {
 	case err == nil:
-		if flowMatches(previous.Content, flow) {
+		if flowMatches(previous.Content, flow, target.Path) {
+			version, err := s.git.FileVersion(ctx, target.Repository, head, target.Path, previous)
+			if err != nil {
+				return entity.FlowImportResponse{}, "", snapshotReadError(err)
+			}
 			if err := s.confirmBranchContains(ctx, target, head); err != nil {
 				return entity.FlowImportResponse{}, "", err
 			}
-			target.CommitSHA = head
+			target.CommitSHA = version
 			return target, "", nil
 		}
 		current = &previous
@@ -91,6 +105,7 @@ func (s Flows) importAtHead(ctx context.Context, target entity.FlowImportRespons
 		return entity.FlowImportResponse{}, "", snapshotReadError(err)
 	}
 
+	message := prepareFlowForWrite(flow, target.Path)
 	data, err := encodeFlow(flow)
 	if err != nil {
 		return entity.FlowImportResponse{}, "", err
@@ -106,7 +121,7 @@ func (s Flows) importAtHead(ctx context.Context, target entity.FlowImportRespons
 		return entity.FlowImportResponse{}, latest, nil
 	}
 
-	commit, err := s.git.WriteFile(ctx, target.Repository, target.BranchName, target.Path, data, current)
+	commit, err := s.git.WriteFile(ctx, target.Repository, target.BranchName, target.Path, message, data, current)
 	if err == nil && entity.ValidGitSHA(commit.SHA) && commit.SHA != head {
 		if commit.ParentSHA != head {
 			if err := s.requireAncestor(ctx, target.Repository, head, commit.SHA); err != nil {
@@ -150,6 +165,7 @@ func rejectedWrite(err error) bool {
 		status.Status == http.StatusBadRequest || status.Status == http.StatusUnprocessableEntity)
 }
 
+// confirmWrite checks whether a failed write already produced the desired snapshot or can be retried.
 func (s Flows) confirmWrite(ctx context.Context, target entity.FlowImportResponse, previousHead string, flow map[string]any, failure error) (entity.FlowImportResponse, string, error) {
 	head, err := s.snapshotHead(ctx, target)
 	if err != nil {
@@ -169,8 +185,15 @@ func (s Flows) confirmWrite(ctx context.Context, target entity.FlowImportRespons
 	}
 
 	file, err := s.git.ReadFile(ctx, target.Repository, head, target.Path)
-	if err == nil && flowMatches(file.Content, flow) {
-		target.CommitSHA = head
+	if err == nil && flowMatches(file.Content, flow, target.Path) {
+		version, err := s.git.FileVersion(ctx, target.Repository, head, target.Path, file)
+		if err != nil {
+			return entity.FlowImportResponse{}, "", snapshotReadError(err)
+		}
+		if err := s.confirmBranchContains(ctx, target, head); err != nil {
+			return entity.FlowImportResponse{}, "", err
+		}
+		target.CommitSHA = version
 		return target, "", nil
 	}
 	if terminalGitError(err) || errors.Is(err, entity.ErrGitReferenceNotFound) {

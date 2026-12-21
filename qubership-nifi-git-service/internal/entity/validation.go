@@ -10,10 +10,12 @@ var (
 	repositoryPart   = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 )
 
+// ValidNamespace reports whether namespace is a lowercase DNS label of at most 63 characters.
 func ValidNamespace(namespace string) bool {
 	return namespacePattern.MatchString(namespace)
 }
 
+// ValidRepository checks a full repository path. GitHub requires exactly owner and repository components.
 func ValidRepository(provider, repository string) bool {
 	if len(repository) > 1024 {
 		return false
@@ -30,6 +32,7 @@ func ValidRepository(provider, repository string) bool {
 	return true
 }
 
+// ValidSourceBranch reports whether branch is an accepted short Git branch name.
 func ValidSourceBranch(branch string) bool {
 	if branch == "" || branch == "@" || len(branch) > 1024 || strings.HasPrefix(branch, "-") ||
 		strings.HasPrefix(branch, "refs/heads/") || strings.HasSuffix(branch, ".") ||

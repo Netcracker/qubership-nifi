@@ -55,6 +55,8 @@ type importStep struct {
 	body           string
 	headers        map[string]string
 	writeJSON      string
+	writeMessage   string
+	writePath      string
 	writeSize      int
 	update         bool
 	previousBlob   string
@@ -177,13 +179,17 @@ func (f importFixture) parent(ref, content, kind string) []importStep {
 	return f.read(f.repository, ref, "orders", "parent", content, ref, kind)
 }
 
-func (f importFixture) childVersion(ref, bucket, flow, sha string) []importStep {
+func (f importFixture) fileVersion(ref, bucket, flow, sha string) []importStep {
 	if f.provider == "gitlab" {
 		return nil
 	}
 	return []importStep{{method: "GET", path: f.base(f.repository) + "/commits",
 		query:  url.Values{"sha": {ref}, "path": {"nifi/versioned-flow/" + bucket + "/" + flow + ".json"}, "per_page": {"1"}},
 		status: 200, body: fmt.Sprintf(`[{"sha":%q}]`, sha)}}
+}
+
+func (f importFixture) parentVersion(ref, sha string) []importStep {
+	return f.fileVersion(ref, "orders", "parent", sha)
 }
 
 func (f importFixture) commitResponse(content, sha, parent string) string {
@@ -194,11 +200,22 @@ func (f importFixture) commitResponse(content, sha, parent string) string {
 }
 
 func (f importFixture) write(content string, update bool, status int) importStep {
+	// Most flow fixtures omit metadata. The stored JSON must contain the destination ID.
+	content = strings.TrimSpace(content)
+	if content == "{}" {
+		content = `{"snapshotMetadata":{"flowIdentifier":"parent"}}`
+	} else {
+		content = strings.TrimSuffix(content, "}") + `,"snapshotMetadata":{"flowIdentifier":"parent"}}`
+	}
+	return f.writeExpected(content, "Import NiFi flow "+importPath, update, status)
+}
+
+func (f importFixture) writeExpected(content, message string, update bool, status int) importStep {
 	method, path := "PUT", f.base(f.repository)+"/contents/"+importPath
 	if f.provider == "gitlab" {
 		method, path = "POST", f.base(f.repository)+"/repository/commits"
 	}
-	return importStep{method: method, path: path, status: status, body: f.commitResponse(content, importNext, importHead), writeJSON: content, update: update}
+	return importStep{method: method, path: path, status: status, body: f.commitResponse(content, importNext, importHead), writeJSON: content, writeMessage: message, writePath: importPath, update: update}
 }
 
 func (f importFixture) ancestor(ancestor, descendant string, reachable bool) importStep {
@@ -271,7 +288,7 @@ func (f importFixture) assertWrite(t *testing.T, r *http.Request, step importSte
 	if payload["branch"] != importTarget {
 		t.Errorf("write branch = %v, want %s", payload["branch"], importTarget)
 	}
-	var wantMessage = "Import NiFi flow " + importPath
+	wantMessage := step.writeMessage
 	content, _ := payload["content"].(string)
 	if f.provider == "github" {
 		if payload["message"] != wantMessage {
@@ -303,8 +320,8 @@ func (f importFixture) assertWrite(t *testing.T, r *http.Request, step importSte
 			wantAction, wantLastCommit = "update", step.previousCommit
 		}
 		if action["action"] != wantAction || action["last_commit_id"] != wantLastCommit ||
-			action["file_path"] != importPath || action["encoding"] != "base64" {
-			t.Errorf("GitLab action metadata = %v, want action %s, path %s, last_commit_id %v, base64", action, wantAction, importPath, wantLastCommit)
+			action["file_path"] != step.writePath || action["encoding"] != "base64" {
+			t.Errorf("GitLab action metadata = %v, want action %s, path %s, last_commit_id %v, base64", action, wantAction, step.writePath, wantLastCommit)
 		}
 		content, _ = action["content"].(string)
 	}
@@ -367,7 +384,7 @@ func (f importFixture) assertSuccess(t *testing.T, response *http.Response, sha 
 	}
 }
 
-func assertImportError(t *testing.T, response *http.Response, status int, code string, reference map[string]any) {
+func assertImportError(t *testing.T, response *http.Response, status int, code string, reference map[string]any) string {
 	t.Helper()
 	var result struct {
 		Code           string
@@ -378,11 +395,24 @@ func assertImportError(t *testing.T, response *http.Response, status int, code s
 	if err != nil || response.StatusCode != status || result.Code != code || result.Message == "" || !reflect.DeepEqual(result.ChildReference, reference) {
 		t.Errorf("import error = HTTP %d, %+v, decode %v; want HTTP %d, %s, childReference %v", response.StatusCode, result, err, status, code, reference)
 	}
+	return result.Message
 }
 
 func TestImportCreatesUpdatesAndReusesFlow(t *testing.T) {
-	const desired = `{"flowContents":{"name":"orders"},"unknown":9007199254740993,"amount":1.0}`
-	const formatted = "{ \"amount\": 1e0, \"unknown\": 9007199254740993, \"flowContents\": { \"name\": \"orders\" } }"
+	const desired = `{"flowContents":{"name":"orders","processors":[{"name":"first","properties":{"Log Level":"info"}},{"name":"second","properties":{"Log Level":"debug"}}]},"unknown":9007199254740993,"amount":1.0}`
+	const formatted = `{
+		"amount": 1e0,
+		"unknown": 9007199254740993,
+		"flowContents": {
+			"processors": [
+				{"properties": {"Log Level": "info"}, "name": "first"},
+				{"properties": {"Log Level": "debug"}, "name": "second"}
+			],
+			"name": "orders"
+		}
+	}`
+	previous := strings.Replace(desired, `"Log Level":"debug"`, `"Log Level":"info"`, 1)
+	const lastFileCommit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	for _, f := range importFixtures {
 		t.Run(f.provider, func(t *testing.T) {
 			t.Run("create", func(t *testing.T) {
@@ -391,8 +421,8 @@ func TestImportCreatesUpdatesAndReusesFlow(t *testing.T) {
 				f.assertSuccess(t, performImport(t, f.app(t, steps), desired), importNext, true)
 			})
 			t.Run("update", func(t *testing.T) {
-				steps := append(f.begin(), f.parent(importHead, `{"old":true}`, "blob")...)
-				steps = append(steps, f.head(importHead), f.update(desired, `{"old":true}`, importHead, 200))
+				steps := append(f.begin(), f.read(f.repository, importHead, "orders", "parent", previous, lastFileCommit, "blob")...)
+				steps = append(steps, f.head(importHead), f.update(desired, previous, lastFileCommit, 200))
 				if f.provider == "gitlab" {
 					steps[len(steps)-1].status = 201
 				}
@@ -400,13 +430,15 @@ func TestImportCreatesUpdatesAndReusesFlow(t *testing.T) {
 				f.assertSuccess(t, performImport(t, f.app(t, steps), desired), importNext, true)
 			})
 			t.Run("semantic no-op", func(t *testing.T) {
-				steps := append(f.begin(), f.parent(importHead, formatted, "blob")...)
+				steps := append(f.begin(), f.read(f.repository, importHead, "orders", "parent", formatted, lastFileCommit, "blob")...)
+				steps = append(steps, f.parentVersion(importHead, lastFileCommit)...)
 				steps = append(steps, f.head(importHead))
-				f.assertSuccess(t, performImport(t, f.app(t, steps), desired), importHead, false)
+				f.assertSuccess(t, performImport(t, f.app(t, steps), desired), lastFileCommit, false)
 			})
 			t.Run("large flow", func(t *testing.T) {
 				body := jsonText(map[string]any{"flowContents": strings.Repeat("x", 2<<20)})
 				steps := append(f.begin(), f.parent(importHead, body, "blob")...)
+				steps = append(steps, f.parentVersion(importHead, importHead)...)
 				steps = append(steps, f.head(importHead))
 				f.assertSuccess(t, performImport(t, f.app(t, steps), body), importHead, false)
 			})
@@ -435,11 +467,11 @@ func TestImportResolvesNestedChildrenInTargetRepository(t *testing.T) {
 			steps := f.begin()
 			// The unknown nested field sorts before versionedFlowCoordinates in the first process group.
 			steps = append(steps, f.childRead(f.repository, importHead, "shared", "two", `{"child":2}`, importChildTwo, "blob")...)
-			steps = append(steps, f.childVersion(importHead, "shared", "two", importChildTwo)...)
+			steps = append(steps, f.fileVersion(importHead, "shared", "two", importChildTwo)...)
 			steps = append(steps, f.childRead(f.repository, importHead, "shared", "one", `{"child":1}`, importChild, "blob")...)
-			steps = append(steps, f.childVersion(importHead, "shared", "one", importChild)...)
+			steps = append(steps, f.fileVersion(importHead, "shared", "one", importChild)...)
 			steps = append(steps, f.childRead(f.repository, importHead, "shared", "third", `{"child":3}`, importChildTwo, "blob")...)
-			steps = append(steps, f.childVersion(importHead, "shared", "third", importChildTwo)...)
+			steps = append(steps, f.fileVersion(importHead, "shared", "third", importChildTwo)...)
 			steps = append(steps, f.parent(importHead, "", "")...)
 			steps = append(steps, f.head(importHead), f.write(want, false, 201), f.head(importNext))
 			f.assertSuccess(t, performImport(t, f.app(t, steps), original), importNext, true)
@@ -482,7 +514,7 @@ func TestImportDoesNotWriteParentWhenAnyChildIsMissing(t *testing.T) {
 				map[string]any{"versionedFlowCoordinates": missing},
 			}})
 			steps := append(f.begin(), f.childRead(f.repository, importHead, "shared", "found", `{"child":1}`, importChild, "blob")...)
-			steps = append(steps, f.childVersion(importHead, "shared", "found", importChild)...)
+			steps = append(steps, f.fileVersion(importHead, "shared", "found", importChild)...)
 			steps = append(steps, f.childRead(f.repository, importHead, "shared", "lost", "", "", "")...)
 			assertImportError(t, performImport(t, f.app(t, steps), body), 422, "CHILD_FLOW_NOT_FOUND", missing)
 		})
@@ -526,11 +558,14 @@ func TestImportRequestValidation(t *testing.T) {
 				{"encoded backslash", "/api/v1/flow/import/orders/a%5Cb?namespace=dev", "service-token", "application/json", `{}`, 400, "INVALID_REQUEST"},
 				{"reserved segment", "/api/v1/flow/import/%2e%2e/parent?namespace=dev", "service-token", "application/json", `{}`, 400, "INVALID_REQUEST"},
 				{"missing flow", "/api/v1/flow/import/orders/?namespace=dev", "service-token", "application/json", `{}`, 400, "INVALID_REQUEST"},
+				{"one path segment", "/api/v1/flow/import/orders?namespace=dev", "service-token", "application/json", `{}`, 400, "INVALID_REQUEST"},
+				{"three path segments", "/api/v1/flow/import/orders/sub/parent?namespace=dev", "service-token", "application/json", `{}`, 400, "INVALID_REQUEST"},
 				{"extension included", "/api/v1/flow/import/orders/parent.json?namespace=dev", "service-token", "application/json", `{}`, 400, "INVALID_REQUEST"},
 				{"invalid JSON", importURL, "service-token", "application/json", `{`, 400, "INVALID_FLOW_FILE"},
 				{"array", importURL, "service-token", "application/json", `[]`, 400, "INVALID_FLOW_FILE"},
 				{"null", importURL, "service-token", "application/json", `null`, 400, "INVALID_FLOW_FILE"},
 				{"trailing JSON", importURL, "service-token", "application/json", `{}{}`, 400, "INVALID_FLOW_FILE"},
+				{"invalid UTF-8", importURL, "service-token", "application/json", `{"name":"` + "\xff" + `"}`, 400, "INVALID_FLOW_FILE"},
 			}
 			for _, tt := range tests {
 				t.Run(tt.name, func(t *testing.T) {
@@ -584,6 +619,7 @@ func TestImportHandlesConcurrentAndUnconfirmedWrites(t *testing.T) {
 				steps := append(f.begin(), f.parent(importHead, "", "")...)
 				steps = append(steps, f.head(importNext), f.ancestor(importHead, importNext, true))
 				steps = append(steps, f.parent(importNext, body, "blob")...)
+				steps = append(steps, f.parentVersion(importNext, importNext)...)
 				steps = append(steps, f.head(importNext))
 				f.assertSuccess(t, performImport(t, f.app(t, steps), body), importNext, false)
 			})
@@ -598,15 +634,17 @@ func TestImportHandlesConcurrentAndUnconfirmedWrites(t *testing.T) {
 				steps = append(steps, f.parent(importNext, `{"flow":"concurrent"}`, "blob")...)
 				steps = append(steps, f.parent(importNext, `{"flow":"concurrent"}`, "blob")...)
 				write = f.update(body, `{"flow":"concurrent"}`, importNext, 201)
-				write.body = f.commitResponse(body, importChild, importNext)
+				write.body = f.commitResponse(write.writeJSON, importChild, importNext)
 				steps = append(steps, f.head(importNext), write, f.head(importChild))
 				f.assertSuccess(t, performImport(t, f.app(t, steps), body), importChild, true)
 			})
 			t.Run("unconfirmed write with matching content", func(t *testing.T) {
 				steps := append(f.begin(), f.parent(importHead, "", "")...)
 				write := f.write(body, false, 502)
-				steps = append(steps, f.head(importHead), write, f.head(importNext), f.ancestor(importHead, importNext, true))
-				steps = append(steps, f.parent(importNext, body, "blob")...)
+				steps = append(steps, f.head(importHead), write, f.head(importChild), f.ancestor(importHead, importChild, true))
+				steps = append(steps, f.read(f.repository, importChild, "orders", "parent", body, importNext, "blob")...)
+				steps = append(steps, f.parentVersion(importChild, importNext)...)
+				steps = append(steps, f.head(importChild))
 				f.assertSuccess(t, performImport(t, f.app(t, steps), body), importNext, false)
 			})
 			t.Run("unconfirmed write without matching content", func(t *testing.T) {
@@ -627,8 +665,9 @@ func TestImportReusesParentWhenChildCommitIsUnchanged(t *testing.T) {
 			stored := fmt.Sprintf(`{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"one","branch":"nifi-dev","version":%q}}`, importChild)
 			steps := []importStep{f.repositoryStep(f.repository, 200), f.head(importNext)}
 			steps = append(steps, f.childRead(f.repository, importNext, "shared", "one", `{"child":1}`, importChild, "blob")...)
-			steps = append(steps, f.childVersion(importNext, "shared", "one", importChild)...)
+			steps = append(steps, f.fileVersion(importNext, "shared", "one", importChild)...)
 			steps = append(steps, f.parent(importNext, stored, "blob")...)
+			steps = append(steps, f.parentVersion(importNext, importNext)...)
 			steps = append(steps, f.head(importNext))
 			f.assertSuccess(t, performImport(t, f.app(t, steps), original), importNext, false)
 		})
@@ -639,6 +678,7 @@ func TestImportAcceptsEncodedPathSegments(t *testing.T) {
 	for _, f := range importFixtures {
 		t.Run(f.provider, func(t *testing.T) {
 			steps := append(f.begin(), f.read(f.repository, importHead, "sales ops", "day+end", `{}`, importHead, "blob")...)
+			steps = append(steps, f.fileVersion(importHead, "sales ops", "day+end", importHead)...)
 			steps = append(steps, f.head(importHead))
 			app := f.app(t, steps)
 			response := callImport(t, app, "/api/v1/flow/import/sales%20ops/day%2Bend?namespace=dev", "service-token", "application/json", "{}")
@@ -657,6 +697,7 @@ func TestImportRejectsInvalidChildCoordinateBeforeGitCalls(t *testing.T) {
 			for _, tt := range []struct{ name, body string }{
 				{"invalid coordinates type", `{"versionedFlowCoordinates":[]}`},
 				{"missing flow ID", `{"versionedFlowCoordinates":{"bucketId":"shared"}}`},
+				{"flow ID includes extension", `{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"child.json"}}`},
 				{"path traversal", `{"versionedFlowCoordinates":{"bucketId":"../shared","flowId":"child"}}`},
 				{"invalid branch", `{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"child","branch":"refs/heads/main"}}`},
 				{"invalid storageLocation type", `{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"child","storageLocation":{},"branch":"main"}}`},
@@ -677,10 +718,11 @@ func TestImportLargeFlowCanBeWritten(t *testing.T) {
 			body := prefix + strings.Repeat("<", entity.MaxFlowSize-len(prefix)-len(suffix)) + suffix
 			steps := append(f.begin(), f.parent(importHead, "", "")...)
 			write := f.write(body, false, 201)
-			write.writeSize = len(body)
+			write.writeSize = len(write.writeJSON)
 			steps = append(steps, f.head(importHead), write, f.head(importNext))
 			steps = append(steps, f.repositoryStep(f.repository, 200), f.head(importNext))
-			steps = append(steps, f.parent(importNext, body, "blob")...)
+			steps = append(steps, f.parent(importNext, write.writeJSON, "blob")...)
+			steps = append(steps, f.parentVersion(importNext, importNext)...)
 			steps = append(steps, f.head(importNext))
 			app := f.app(t, steps)
 			f.assertSuccess(t, performImport(t, app, body), importNext, true)
@@ -761,7 +803,7 @@ func TestImportOmitsExplicitSameRepositoryLocation(t *testing.T) {
 			delete(coordinates, "storageLocation")
 			want := jsonText(map[string]any{"versionedFlowCoordinates": coordinates})
 			steps := append(f.begin(), f.childRead(f.repository, importHead, "shared", "one", `{"child":1}`, importChild, "blob")...)
-			steps = append(steps, f.childVersion(importHead, "shared", "one", importChild)...)
+			steps = append(steps, f.fileVersion(importHead, "shared", "one", importChild)...)
 			steps = append(steps, f.parent(importHead, "", "")...)
 			steps = append(steps, f.head(importHead), f.write(want, false, 201), f.head(importNext))
 			f.assertSuccess(t, performImport(t, f.app(t, steps), original), importNext, true)
@@ -798,14 +840,39 @@ func TestImportGitLabTreePagination(t *testing.T) {
 	})
 }
 
+func TestImportMissingGitHubParentCommitHistory(t *testing.T) {
+	f := importFixtures[0]
+	const body = `{"flow":"ready"}`
+	t.Run("matching content", func(t *testing.T) {
+		steps := append(f.begin(), f.parent(importHead, body, "blob")...)
+		history := f.parentVersion(importHead, importHead)[0]
+		history.body = "[]"
+		steps = append(steps, history)
+		assertImportError(t, performImport(t, f.app(t, steps), body), 502, "PROVIDER_ERROR", nil)
+	})
+	t.Run("unconfirmed write", func(t *testing.T) {
+		steps := append(f.begin(), f.parent(importHead, "", "")...)
+		steps = append(steps, f.head(importHead), f.write(body, false, 502), f.head(importNext), f.ancestor(importHead, importNext, true))
+		steps = append(steps, f.parent(importNext, body, "blob")...)
+		history := f.parentVersion(importNext, importNext)[0]
+		history.body = "[]"
+		steps = append(steps, history)
+		assertImportError(t, performImport(t, f.app(t, steps), body), 502, "PROVIDER_ERROR", nil)
+	})
+}
+
 func TestImportMissingGitHubChildCommitHistory(t *testing.T) {
 	f := importFixtures[0]
 	reference := map[string]any{"bucketId": "shared", "flowId": "child", "branch": "nifi-dev", "version": importChild}
 	steps := append(f.begin(), f.childRead(f.repository, importHead, "shared", "child", `{}`, importChild, "blob")...)
-	history := f.childVersion(importHead, "shared", "child", importChild)[0]
+	history := f.fileVersion(importHead, "shared", "child", importChild)[0]
 	history.body = "[]"
 	steps = append(steps, history)
-	assertImportError(t, performImport(t, f.app(t, steps), jsonText(map[string]any{"versionedFlowCoordinates": reference})), 422, "CHILD_FLOW_VERSION_NOT_FOUND", reference)
+	message := assertImportError(t, performImport(t, f.app(t, steps), jsonText(map[string]any{"versionedFlowCoordinates": reference})), 422, "CHILD_FLOW_VERSION_NOT_FOUND", reference)
+	const want = "Could not find a commit for the referenced child flow on the target branch."
+	if message != want {
+		t.Errorf("error message = %q, want %q", message, want)
+	}
 }
 
 func TestImportRejectsBodyExceedingLimit(t *testing.T) {
@@ -887,6 +954,8 @@ func TestImportMalformedWriteResponseRequiresConfirmation(t *testing.T) {
 			write.body = strings.ReplaceAll(write.body, importNext, "2222222")
 			steps = append(steps, f.head(importHead), write, f.head(importNext), f.ancestor(importHead, importNext, true))
 			steps = append(steps, f.parent(importNext, body, "blob")...)
+			steps = append(steps, f.parentVersion(importNext, importNext)...)
+			steps = append(steps, f.head(importNext))
 			f.assertSuccess(t, performImport(t, f.app(t, steps), body), importNext, false)
 		})
 	}
@@ -915,7 +984,7 @@ func TestImportLargeChildUsesMetadataOnly(t *testing.T) {
 			original := jsonText(map[string]any{"versionedFlowCoordinates": map[string]any{"bucketId": "shared", "flowId": "large", "branch": "nifi-source", "version": importHead}})
 			want := jsonText(map[string]any{"versionedFlowCoordinates": map[string]any{"bucketId": "shared", "flowId": "large", "branch": "nifi-dev", "version": importChild}})
 			steps := append(f.begin(), f.childRead(f.repository, importHead, "shared", "large", child, importChild, "blob")...)
-			steps = append(steps, f.childVersion(importHead, "shared", "large", importChild)...)
+			steps = append(steps, f.fileVersion(importHead, "shared", "large", importChild)...)
 			steps = append(steps, f.parent(importHead, "", "")...)
 			steps = append(steps, f.head(importHead), f.write(want, false, 201), f.head(importNext))
 			f.assertSuccess(t, performImport(t, f.app(t, steps), original), importNext, true)
@@ -955,6 +1024,7 @@ func TestImportGitHubFullContentsListingFallsBackToTree(t *testing.T) {
 		importStep{method: "GET", path: base + "/git/trees/" + nifiTree, status: 200, body: githubTreeEntry("versioned-flow", "tree", "040000", flowTree)},
 		importStep{method: "GET", path: base + "/git/trees/" + flowTree, status: 200, body: githubTreeEntry("orders", "tree", "040000", bucketTree)},
 		importStep{method: "GET", path: base + "/git/trees/" + bucketTree, status: 200, body: githubTreeEntry("parent.json", "blob", "100644", testBlobSHA(content))})
+	steps = append(steps, f.parentVersion(importHead, importHead)...)
 	steps = append(steps, f.head(importHead))
 	f.assertSuccess(t, performImport(t, f.app(t, steps), content), importHead, false)
 }
@@ -1121,7 +1191,7 @@ func TestImportRepeatedChildReferenceUsesSingleLookup(t *testing.T) {
 			delete(second, "storageLocation")
 			want := body()
 			steps := append(f.begin(), f.childRead(f.repository, importHead, childPathBucket, childPathFlow, `{"child":1}`, importChild, "blob")...)
-			steps = append(steps, f.childVersion(importHead, childPathBucket, childPathFlow, importChild)...)
+			steps = append(steps, f.fileVersion(importHead, childPathBucket, childPathFlow, importChild)...)
 			steps = append(steps, f.parent(importHead, "", "")...)
 			steps = append(steps, f.head(importHead), f.write(want, false, 201), f.head(importNext))
 			f.assertSuccess(t, performImport(t, f.app(t, steps), original), importNext, true)
@@ -1136,14 +1206,14 @@ func TestImportRechecksChildAfterConcurrentBranchChange(t *testing.T) {
 	for _, f := range importFixtures {
 		t.Run(f.provider, func(t *testing.T) {
 			steps := append(f.begin(), f.childRead(f.repository, importHead, "shared", "one", `{"child":1}`, importChild, "blob")...)
-			steps = append(steps, f.childVersion(importHead, "shared", "one", importChild)...)
+			steps = append(steps, f.fileVersion(importHead, "shared", "one", importChild)...)
 			steps = append(steps, f.parent(importHead, "", "")...)
 			steps = append(steps, f.head(importNext), f.ancestor(importHead, importNext, true))
 			steps = append(steps, f.childRead(f.repository, importNext, "shared", "one", `{"child":2}`, importChildTwo, "blob")...)
-			steps = append(steps, f.childVersion(importNext, "shared", "one", importChildTwo)...)
+			steps = append(steps, f.fileVersion(importNext, "shared", "one", importChildTwo)...)
 			steps = append(steps, f.parent(importNext, "", "")...)
 			write := f.write(want, false, 201)
-			write.body = f.commitResponse(want, finalSHA, importNext)
+			write.body = f.commitResponse(write.writeJSON, finalSHA, importNext)
 			steps = append(steps, f.head(importNext), write, f.head(finalSHA))
 			f.assertSuccess(t, performImport(t, f.app(t, steps), original), finalSHA, true)
 		})
@@ -1188,10 +1258,10 @@ func TestImportChecksSnapshotWhenBranchChangesDuringWrite(t *testing.T) {
 		t.Run(f.provider, func(t *testing.T) {
 			stepsForWrite := func() []importStep {
 				steps := append(f.begin(), f.childRead(f.repository, importHead, "shared", "one", `{"child":1}`, importChild, "blob")...)
-				steps = append(steps, f.childVersion(importHead, "shared", "one", importChild)...)
+				steps = append(steps, f.fileVersion(importHead, "shared", "one", importChild)...)
 				steps = append(steps, f.parent(importHead, "", "")...)
 				write := f.write(want, false, 201)
-				write.body = f.commitResponse(want, finalSHA, importNext)
+				write.body = f.commitResponse(write.writeJSON, finalSHA, importNext)
 				return append(steps, f.head(importHead), write)
 			}
 			t.Run("snapshot remains reachable after another commit", func(t *testing.T) {
@@ -1241,11 +1311,13 @@ func TestImportNoOpRequiresReachableSnapshot(t *testing.T) {
 		t.Run(f.provider, func(t *testing.T) {
 			t.Run("snapshot remains reachable", func(t *testing.T) {
 				steps := append(f.begin(), f.parent(importHead, `{}`, "blob")...)
+				steps = append(steps, f.parentVersion(importHead, importHead)...)
 				steps = append(steps, f.head(importNext), f.ancestor(importHead, importNext, true))
 				f.assertSuccess(t, performImport(t, f.app(t, steps), `{}`), importHead, false)
 			})
 			t.Run("snapshot no longer reachable", func(t *testing.T) {
 				steps := append(f.begin(), f.parent(importHead, `{}`, "blob")...)
+				steps = append(steps, f.parentVersion(importHead, importHead)...)
 				steps = append(steps, f.head(importNext), f.ancestor(importHead, importNext, false))
 				assertImportError(t, performImport(t, f.app(t, steps), `{}`), 409, "TARGET_BRANCH_CHANGED", nil)
 			})
@@ -1259,6 +1331,31 @@ func TestImportUnconfirmedWriteRejectsRewrittenSnapshot(t *testing.T) {
 			steps := append(f.begin(), f.parent(importHead, "", "")...)
 			steps = append(steps, f.head(importHead), f.write(`{}`, false, 502), f.head(importNext), f.ancestor(importHead, importNext, false))
 			assertImportError(t, performImport(t, f.app(t, steps), `{}`), 409, "TARGET_BRANCH_CHANGED", nil)
+		})
+	}
+}
+
+func TestImportUnconfirmedWriteRequiresReachableSnapshot(t *testing.T) {
+	for _, f := range importFixtures {
+		t.Run(f.provider, func(t *testing.T) {
+			matchingWrite := func() []importStep {
+				steps := append(f.begin(), f.parent(importHead, "", "")...)
+				steps = append(steps, f.head(importHead), f.write(`{}`, false, 502), f.head(importNext), f.ancestor(importHead, importNext, true))
+				steps = append(steps, f.parent(importNext, `{}`, "blob")...)
+				return append(steps, f.parentVersion(importNext, importNext)...)
+			}
+			t.Run("branch deleted after matching file lookup", func(t *testing.T) {
+				steps := append(matchingWrite(), f.branchStep(f.repository, importTarget, "", 404))
+				assertImportError(t, performImport(t, f.app(t, steps), `{}`), 409, "TARGET_BRANCH_CHANGED", nil)
+			})
+			t.Run("snapshot removed by branch rewrite", func(t *testing.T) {
+				steps := append(matchingWrite(), f.head(importChild), f.ancestor(importNext, importChild, false))
+				assertImportError(t, performImport(t, f.app(t, steps), `{}`), 409, "TARGET_BRANCH_CHANGED", nil)
+			})
+			t.Run("snapshot remains reachable after branch advance", func(t *testing.T) {
+				steps := append(matchingWrite(), f.head(importChild), f.ancestor(importNext, importChild, true))
+				f.assertSuccess(t, performImport(t, f.app(t, steps), `{}`), importNext, false)
+			})
 		})
 	}
 }
@@ -1291,6 +1388,149 @@ func TestImportRetainsVerifiedSnapshotAcrossRetries(t *testing.T) {
 				steps := append(stepsForRetry(), f.branchStep(f.repository, importTarget, "", 404))
 				assertImportError(t, performImport(t, f.app(t, steps), `{}`), 409, "TARGET_BRANCH_CHANGED", nil)
 			})
+			t.Run("retry limit reached", func(t *testing.T) {
+				steps := append(stepsForRetry(), f.head(importChild), f.ancestor(importNext, importChild, true))
+				steps = append(steps, f.parent(importChild, "", "")...)
+				steps = append(steps, f.head(importChildTwo), f.ancestor(importChild, importChildTwo, true))
+				assertImportError(t, performImport(t, f.app(t, steps), `{}`), 502, "PROVIDER_ERROR", nil)
+			})
+		})
+	}
+}
+
+func TestImportIgnoresSnapshotMetadataOnlyChanges(t *testing.T) {
+	const flow = `"flow":{"identifier":"source-id","name":"orders"},"flowContents":{"processors":[{"properties":{"Log Level":"info"}}]}`
+	const storedFlow = `"flow":{"identifier":"parent","name":"orders"},"flowContents":{"processors":[{"properties":{"Log Level":"info"}}]}`
+	cases := []struct {
+		name, stored, incoming string
+	}{
+		{"metadata changes", `{` + storedFlow + `,"snapshotMetadata":{"flowIdentifier":"incorrect-existing-id","author":"old","timestamp":1}}`, `{` + flow + `,"snapshotMetadata":{"author":"new","timestamp":2,"comments":"new comment","version":3}}`},
+		{"incoming metadata omitted", `{` + storedFlow + `,"snapshotMetadata":{"flowIdentifier":"parent","author":"old"}}`, `{` + flow + `}`},
+		{"stored metadata omitted", `{` + storedFlow + `}`, `{` + flow + `,"snapshotMetadata":{"author":"new","timestamp":2}}`},
+	}
+	for _, f := range importFixtures {
+		t.Run(f.provider, func(t *testing.T) {
+			for _, tt := range cases {
+				t.Run(tt.name, func(t *testing.T) {
+					steps := append(f.begin(), f.parent(importHead, tt.stored, "blob")...)
+					steps = append(steps, f.parentVersion(importHead, importHead)...)
+					steps = append(steps, f.head(importHead))
+					f.assertSuccess(t, performImport(t, f.app(t, steps), tt.incoming), importHead, false)
+				})
+			}
+		})
+	}
+}
+
+func TestImportSetsMissingSnapshotFlowIdentifierOnCreate(t *testing.T) {
+	const contents = `"flowContents":{"identifier":"process-group-id","processors":[{"properties":{"Log Level":"info"}}]}`
+	cases := []struct {
+		name, incoming, want string
+	}{
+		{
+			"registry export clears flow ID",
+			`{` + contents + `,"snapshotMetadata":{"author":"admin-user","timestamp":1781175345270,"version":1}}`,
+			`{` + contents + `,"snapshotMetadata":{"flowIdentifier":"parent","author":"admin-user","timestamp":1781175345270}}`,
+		},
+		{
+			"blank comments",
+			`{` + contents + `,"snapshotMetadata":{"comments":" \t "}}`,
+			`{` + contents + `,"snapshotMetadata":{"flowIdentifier":"parent"}}`,
+		},
+	}
+	for _, f := range importFixtures {
+		t.Run(f.provider, func(t *testing.T) {
+			for _, tt := range cases {
+				t.Run(tt.name, func(t *testing.T) {
+					steps := append(f.begin(), f.parent(importHead, "", "")...)
+					steps = append(steps, f.head(importHead), f.writeExpected(tt.want, "Import NiFi flow "+importPath, false, 201), f.head(importNext))
+					f.assertSuccess(t, performImport(t, f.app(t, steps), tt.incoming), importNext, true)
+				})
+			}
+		})
+	}
+}
+
+func TestImportNormalizesSnapshotMetadataOnContentChange(t *testing.T) {
+	const stored = `{"flow":{"identifier":"wrong-destination-id","name":"Orders"},"flowContents":{"identifier":"group-id","processors":[{"identifier":"processor-id","properties":{"Log Level":"info"}}]},"snapshotMetadata":{"flowIdentifier":"wrong-destination-id","author":"old","timestamp":1}}`
+	const incoming = `{"flow":{"identifier":"source-id","name":"Orders"},"flowContents":{"identifier":"group-id","processors":[{"identifier":"processor-id","properties":{"Log Level":"debug"}}]},"snapshotMetadata":{"flowIdentifier":"source-id","bucketIdentifier":"source-bucket","branch":"source-branch","version":12,"comments":"Update processor logging","author":"admin-user","timestamp":1781175345270,"extra":"preserved"}}`
+	const want = `{"flow":{"identifier":"parent","name":"Orders"},"flowContents":{"identifier":"group-id","processors":[{"identifier":"processor-id","properties":{"Log Level":"debug"}}]},"snapshotMetadata":{"flowIdentifier":"parent","author":"admin-user","timestamp":1781175345270,"extra":"preserved"}}`
+	for _, f := range importFixtures {
+		t.Run(f.provider, func(t *testing.T) {
+			steps := append(f.begin(), f.parent(importHead, stored, "blob")...)
+			write := f.writeExpected(want, "Update processor logging", true, 201)
+			if f.provider == "github" {
+				write.status = 200
+			}
+			write.previousBlob = testBlobSHA(stored)
+			write.previousCommit = importHead
+			steps = append(steps, f.head(importHead), write, f.head(importNext))
+			steps = append(steps, f.repositoryStep(f.repository, 200), f.head(importNext))
+			steps = append(steps, f.parent(importNext, want, "blob")...)
+			steps = append(steps, f.parentVersion(importNext, importNext)...)
+			steps = append(steps, f.head(importNext))
+			app := f.app(t, steps)
+			f.assertSuccess(t, performImport(t, app, incoming), importNext, true)
+			f.assertSuccess(t, performImport(t, app, incoming), importNext, false)
+		})
+	}
+}
+
+func TestImportConfirmsWriteIgnoringSnapshotMetadata(t *testing.T) {
+	const incoming = `{"flowContents":{"processors":[{"properties":{"Log Level":"debug"}}]},"snapshotMetadata":{"author":"importer","timestamp":1}}`
+	const want = `{"flowContents":{"processors":[{"properties":{"Log Level":"debug"}}]},"snapshotMetadata":{"flowIdentifier":"parent","author":"importer","timestamp":1}}`
+	const observed = `{"flowContents":{"processors":[{"properties":{"Log Level":"debug"}}]},"snapshotMetadata":{"flowIdentifier":"parent","author":"other-writer","timestamp":2}}`
+	for _, f := range importFixtures {
+		t.Run(f.provider, func(t *testing.T) {
+			steps := append(f.begin(), f.parent(importHead, "", "")...)
+			write := f.writeExpected(want, "Import NiFi flow "+importPath, false, 502)
+			steps = append(steps, f.head(importHead), write, f.head(importNext), f.ancestor(importHead, importNext, true))
+			steps = append(steps, f.parent(importNext, observed, "blob")...)
+			steps = append(steps, f.parentVersion(importNext, importNext)...)
+			steps = append(steps, f.head(importNext))
+			f.assertSuccess(t, performImport(t, f.app(t, steps), incoming), importNext, false)
+		})
+	}
+}
+
+func TestImportComparesNestedSnapshotMetadata(t *testing.T) {
+	const stored = `{"flowContents":{"snapshotMetadata":{"name":"old"}},"snapshotMetadata":{"flowIdentifier":"parent"}}`
+	const incoming = `{"flowContents":{"snapshotMetadata":{"name":"new"}},"snapshotMetadata":{"flowIdentifier":"parent"}}`
+	for _, f := range importFixtures {
+		t.Run(f.provider, func(t *testing.T) {
+			steps := append(f.begin(), f.parent(importHead, stored, "blob")...)
+			write := f.writeExpected(incoming, "Import NiFi flow "+importPath, true, 201)
+			if f.provider == "github" {
+				write.status = 200
+			}
+			write.previousBlob = testBlobSHA(stored)
+			write.previousCommit = importHead
+			steps = append(steps, f.head(importHead), write, f.head(importNext))
+			f.assertSuccess(t, performImport(t, f.app(t, steps), incoming), importNext, true)
+		})
+	}
+}
+
+func TestImportUsesDestinationFilenameForFlowIdentifiers(t *testing.T) {
+	const flowName = "report v1.2"
+	const filePath = "nifi/versioned-flow/orders/report v1.2.json"
+	const incoming = `{"flow":{"identifier":"source"},"flowContents":{"identifier":"root-group"},"snapshotMetadata":{"flowIdentifier":"source"}}`
+	const want = `{"flow":{"identifier":"report v1.2"},"flowContents":{"identifier":"root-group"},"snapshotMetadata":{"flowIdentifier":"report v1.2"}}`
+	for _, f := range importFixtures {
+		t.Run(f.provider, func(t *testing.T) {
+			steps := append(f.begin(), f.read(f.repository, importHead, "orders", flowName, "", "", "")...)
+			write := f.writeExpected(want, "Import NiFi flow "+filePath, false, 201)
+			write.writePath = filePath
+			if f.provider == "github" {
+				write.path = f.base(f.repository) + "/contents/nifi/versioned-flow/orders/report%20v1.2.json"
+			}
+			steps = append(steps, f.head(importHead), write, f.head(importNext))
+			response := callImport(t, f.app(t, steps), "/api/v1/flow/import/orders/report%20v1.2?namespace=dev", "service-token", "application/json", incoming)
+			var got entity.FlowImportResponse
+			expected := entity.FlowImportResponse{Provider: f.provider, Repository: f.repository, BranchName: "nifi-dev", CommitSHA: importNext, CommitCreated: true, Path: filePath}
+			if err := json.NewDecoder(response.Body).Decode(&got); err != nil || response.StatusCode != http.StatusOK || got != expected {
+				t.Errorf("import = HTTP %d, %+v, %v; want HTTP 200, %+v", response.StatusCode, got, err, expected)
+			}
 		})
 	}
 }

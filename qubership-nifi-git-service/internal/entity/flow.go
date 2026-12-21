@@ -10,8 +10,10 @@ import (
 	"unicode/utf8"
 )
 
+// MaxFlowSize is the maximum flow request size in bytes.
 const MaxFlowSize = 10 << 20
 
+// FlowImportRequest identifies the destination namespace, bucket, and flow snapshot to import.
 type FlowImportRequest struct {
 	Namespace  string
 	BucketName string
@@ -19,6 +21,7 @@ type FlowImportRequest struct {
 	Flow       map[string]any
 }
 
+// FlowImportResponse identifies the stored flow version and whether this request created its commit.
 type FlowImportResponse struct {
 	Provider      string `json:"provider"`
 	Repository    string `json:"repository"`
@@ -28,17 +31,20 @@ type FlowImportResponse struct {
 	Path          string `json:"path"`
 }
 
+// GitFile holds file data and the Git identifiers used to locate or update it.
 type GitFile struct {
 	Content       []byte
 	BlobSHA       string
 	LastCommitSHA string
 }
 
+// GitCommit identifies a commit. ParentSHA is set when the provider confirms a single parent.
 type GitCommit struct {
 	SHA       string
 	ParentSHA string
 }
 
+// ChildReferenceError associates a child flow lookup failure with the original flow coordinates.
 type ChildReferenceError struct {
 	Cause     error
 	Reference map[string]any
@@ -47,6 +53,7 @@ type ChildReferenceError struct {
 func (err *ChildReferenceError) Error() string { return err.Cause.Error() }
 func (err *ChildReferenceError) Unwrap() error { return err.Cause }
 
+// GitHTTPError preserves the HTTP status of an unconfirmed upstream Git operation.
 type GitHTTPError struct {
 	Status int
 }
@@ -67,8 +74,10 @@ var (
 	gitSHAPattern               = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
 )
 
+// ValidGitSHA reports whether sha is a full lowercase SHA-1 or SHA-256 object ID.
 func ValidGitSHA(sha string) bool { return gitSHAPattern.MatchString(sha) }
 
+// ValidFlowSegment reports whether segment is a safe single component of a Git flow path.
 func ValidFlowSegment(segment string) bool {
 	return segment != "" && segment != "." && segment != ".." &&
 		!strings.EqualFold(segment, ".git") && utf8.ValidString(segment) &&
@@ -77,14 +86,17 @@ func ValidFlowSegment(segment string) bool {
 		}) == -1
 }
 
+// ValidFlowName reports whether name is a valid flow path segment without a .json suffix.
 func ValidFlowName(name string) bool {
 	return ValidFlowSegment(name) && !strings.HasSuffix(name, ".json")
 }
 
+// FlowPath returns the repository-relative NiFi snapshot path for a bucket and flow.
 func FlowPath(bucket, flow string) string {
 	return "nifi/versioned-flow/" + bucket + "/" + flow + ".json"
 }
 
+// DecodeFlow decodes a single UTF-8 JSON object and preserves numbers as [json.Number].
 func DecodeFlow(data []byte) (map[string]any, error) {
 	if !utf8.Valid(data) {
 		return nil, ErrInvalidFlowFile

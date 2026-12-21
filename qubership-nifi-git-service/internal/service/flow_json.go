@@ -3,6 +3,8 @@ package service
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
+	"path"
 	"reflect"
 	"strconv"
 	"strings"
@@ -10,9 +12,59 @@ import (
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
 )
 
-func flowMatches(content []byte, desired map[string]any) bool {
+// flowMatches compares snapshots after ignoring snapshot metadata and normalizing the flow identifier.
+func flowMatches(content []byte, desired map[string]any, destinationPath string) bool {
 	stored, err := entity.DecodeFlow(content)
-	return err == nil && equalJSON(stored, desired)
+	if err != nil {
+		return false
+	}
+	flowID := destinationFlowID(destinationPath)
+	return equalJSON(flowForComparison(stored, flowID), flowForComparison(desired, flowID))
+}
+
+func flowForComparison(flow map[string]any, flowID string) map[string]any {
+	comparable := maps.Clone(flow)
+	delete(comparable, "snapshotMetadata")
+	normalizeFlowIdentifier(comparable, flowID)
+	return comparable
+}
+
+func destinationFlowID(destinationPath string) string {
+	return strings.TrimSuffix(path.Base(destinationPath), ".json")
+}
+
+// normalizeFlowIdentifier sets the registered flow identifier from the destination.
+func normalizeFlowIdentifier(flow map[string]any, flowID string) {
+	details, ok := flow["flow"].(map[string]any)
+	if !ok {
+		return
+	}
+	if _, present := details["identifier"]; present {
+		details = maps.Clone(details)
+		details["identifier"] = flowID
+		flow["flow"] = details
+	}
+}
+
+// prepareFlowForWrite normalizes snapshot metadata and returns the Git commit message.
+func prepareFlowForWrite(flow map[string]any, destinationPath string) string {
+	flowID := destinationFlowID(destinationPath)
+	normalizeFlowIdentifier(flow, flowID)
+
+	metadata, ok := flow["snapshotMetadata"].(map[string]any)
+	if !ok || metadata == nil {
+		metadata = make(map[string]any)
+		flow["snapshotMetadata"] = metadata
+	}
+	comments, _ := metadata["comments"].(string)
+	metadata["flowIdentifier"] = flowID
+	for _, field := range []string{"bucketIdentifier", "branch", "version", "comments"} {
+		delete(metadata, field)
+	}
+	if strings.TrimSpace(comments) != "" {
+		return comments
+	}
+	return "Import NiFi flow " + destinationPath
 }
 
 func equalJSON(left, right any) bool {
