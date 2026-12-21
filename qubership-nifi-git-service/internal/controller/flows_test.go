@@ -157,9 +157,10 @@ func (f importFixture) fileSteps(repository, ref, bucket, name, content, lastCom
 		file.body = ""
 	}
 	tree := importStep{method: "GET", path: base + "/tree", query: url.Values{"ref": {ref}, "path": {parent}, "per_page": {"100"}, "page": {"1"}}, status: 200, body: gitlabTreeEntry(parent+"/other.json", "other.json", "blob", "100644", importBlob)}
-	if kind == "tree" {
+	switch kind {
+	case "tree":
 		tree.body = gitlabTreeEntry(path, fileName, "tree", "040000", testTreeSHA(repository, ref, path))
-	} else if kind == "blob" {
+	case "blob":
 		tree.body = gitlabTreeEntry(path, fileName, "blob", "100644", blob)
 		file.status = 200
 		if metadataOnly {
@@ -344,7 +345,11 @@ func callImport(t *testing.T, app *fiber.App, target, token, contentType, body s
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { response.Body.Close() })
+	t.Cleanup(func() {
+		if closeErr := response.Body.Close(); closeErr != nil {
+			t.Errorf("close import response body: %v", closeErr)
+		}
+	})
 	return response
 }
 
@@ -828,7 +833,11 @@ func TestImportRejectsBodyExceedingLimit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer conn.Close()
+			defer func() {
+				if closeErr := conn.Close(); closeErr != nil {
+					t.Errorf("close import connection: %v", closeErr)
+				}
+			}()
 			if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 				t.Fatal(err)
 			}
@@ -841,7 +850,11 @@ func TestImportRejectsBodyExceedingLimit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer response.Body.Close()
+			defer func() {
+				if closeErr := response.Body.Close(); closeErr != nil {
+					t.Errorf("close import response body: %v", closeErr)
+				}
+			}()
 			assertImportError(t, response, http.StatusRequestEntityTooLarge, "FLOW_FILE_LIMIT_EXCEEDED", nil)
 			if got := response.Header.Get("Content-Type"); !strings.HasPrefix(got, "application/json") {
 				t.Errorf("oversized import Content-Type = %q, want application/json", got)
@@ -1009,7 +1022,11 @@ func callEncodedImport(t *testing.T, app *fiber.App, encoding string, body []byt
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { response.Body.Close() })
+	t.Cleanup(func() {
+		if closeErr := response.Body.Close(); closeErr != nil {
+			t.Errorf("close import response body: %v", closeErr)
+		}
+	})
 	return response
 }
 

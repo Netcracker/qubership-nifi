@@ -686,7 +686,11 @@ func TestBranchRequestBodyLimit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer response.Body.Close()
+		defer func() {
+			if closeErr := response.Body.Close(); closeErr != nil {
+				t.Errorf("close branch response body: %v", closeErr)
+			}
+		}()
 		if response.StatusCode != http.StatusRequestEntityTooLarge {
 			t.Errorf("branch decoded body size %d: HTTP %d, want 413", len(body), response.StatusCode)
 		}
