@@ -341,7 +341,10 @@ func (f importFixture) assertWrite(t *testing.T, r *http.Request, step importSte
 	}
 	if step.writeBlobSHA != "" {
 		hash := sha1.New()
-		fmt.Fprintf(hash, "blob %d\x00", step.writeSize)
+		if _, err := fmt.Fprintf(hash, "blob %d\x00", step.writeSize); err != nil {
+			t.Errorf("write Git blob header: %v", err)
+			return
+		}
 		size, err := io.Copy(hash, base64.NewDecoder(base64.StdEncoding, strings.NewReader(content)))
 		blob := fmt.Sprintf("%x", hash.Sum(nil))
 		if err != nil || size != int64(step.writeSize) || blob != step.writeBlobSHA {

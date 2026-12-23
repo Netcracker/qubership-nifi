@@ -50,7 +50,9 @@ func TestBatchReusesLargeFlowAbovePreviousResponseLimit(t *testing.T) {
 		t.Fatalf("ZIP size = %d, encoded flow size = %d; want ZIP below 25 MiB and encoded flow above 64 MiB", len(archive), base64.StdEncoding.EncodedLen(storedSize))
 	}
 	hash := sha1.New()
-	fmt.Fprintf(hash, "blob %d\x00", storedSize)
+	if _, err := fmt.Fprintf(hash, "blob %d\x00", storedSize); err != nil {
+		t.Fatalf("write Git blob header: %v", err)
+	}
 	if size, err := io.Copy(hash, flowReader(storedSuffix)); err != nil || size != int64(storedSize) {
 		t.Fatalf("stored flow = %d bytes, %v; want %d bytes, nil", size, err, storedSize)
 	}
