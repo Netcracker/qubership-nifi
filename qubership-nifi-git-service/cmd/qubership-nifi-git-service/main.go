@@ -44,21 +44,28 @@ func run() error {
 	serviceloader.Register(1, &security.DummyFiberServerSecurityMiddleware{})
 	app, err := fiberserver.New(fiber.Config{
 		BodyLimit:    entity.MaxFlowSize,
-		ErrorHandler: controller.APIErrorHandler,
+		ErrorHandler: controller.NewAPIErrorHandler(cfg.BatchArchiveSize),
 		ReadTimeout:  40 * time.Second,
 		WriteTimeout: 40 * time.Second,
 	}).Process()
 	if err != nil {
 		return err
 	}
-	var git service.FlowGitProvider
+	var git, batchGit service.FlowGitProvider
 	if cfg.Provider == "github" {
-		git = gitprovider.NewGitHub(cfg.APIURL, cfg.GitToken)
+		client := gitprovider.NewGitHub(cfg.APIURL, cfg.GitToken)
+		git, batchGit = client, client.WithoutResponseSizeLimit()
 	} else {
-		git = gitprovider.NewGitLab(cfg.APIURL, cfg.GitToken)
+		client := gitprovider.NewGitLab(cfg.APIURL, cfg.GitToken)
+		git, batchGit = client, client.WithoutResponseSizeLimit()
 	}
 	controller.RegisterBranchRoutes(app, service.NewBranches(cfg.Provider, cfg.Repository, git), cfg.ServiceToken)
-	controller.RegisterFlowRoutes(app, service.NewFlows(cfg.Provider, cfg.Repository, git), cfg.ServiceToken)
+	flows := service.NewFlows(cfg.Provider, cfg.Repository, git)
+	controller.RegisterFlowRoutes(app, flows, cfg.ServiceToken)
+	batchFlows := service.NewFlows(cfg.Provider, cfg.Repository, batchGit)
+	if err := controller.RegisterBatchRoutes(app, batchFlows, cfg.ServiceToken, cfg.BatchArchiveRoot, cfg.BatchArchiveSize); err != nil {
+		return err
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -53,11 +54,13 @@ type importStep struct {
 	query          url.Values
 	status         int
 	body           string
+	streamBody     func(io.Writer) error
 	headers        map[string]string
 	writeJSON      string
 	writeMessage   string
 	writePath      string
 	writeSize      int
+	writeBlobSHA   string
 	update         bool
 	previousBlob   string
 	previousCommit string
@@ -231,7 +234,7 @@ func (f importFixture) ancestor(ancestor, descendant string, reachable bool) imp
 		query: url.Values{"refs[]": {ancestor, descendant}}, status: 200, body: fmt.Sprintf(`{"id":%q}`, base)}
 }
 
-func (f importFixture) app(t *testing.T, steps []importStep) *fiber.App {
+func (f importFixture) git(t *testing.T, steps []importStep) (service.FlowGitProvider, service.FlowGitProvider) {
 	t.Helper()
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +254,7 @@ func (f importFixture) app(t *testing.T, steps []importStep) *fiber.App {
 		if r.Header.Get("Authorization") != "Bearer git-token" {
 			t.Errorf("Git Authorization = %q, want Bearer git-token", r.Header.Get("Authorization"))
 		}
-		if step.writeJSON != "" {
+		if step.writeJSON != "" || step.writeBlobSHA != "" {
 			f.assertWrite(t, r, step)
 		}
 		for key, value := range step.headers {
@@ -259,7 +262,13 @@ func (f importFixture) app(t *testing.T, steps []importStep) *fiber.App {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(step.status)
-		writeProviderResponse(t, w, step.body)
+		if step.streamBody != nil {
+			if err := step.streamBody(w); err != nil {
+				t.Errorf("write Git provider response: %v", err)
+			}
+		} else {
+			writeProviderResponse(t, w, step.body)
+		}
 	}))
 	t.Cleanup(func() {
 		server.Close()
@@ -267,12 +276,17 @@ func (f importFixture) app(t *testing.T, steps []importStep) *fiber.App {
 			t.Errorf("Git API calls = %d, want %d", got, len(steps))
 		}
 	})
-	var git service.FlowGitProvider
 	if f.provider == "github" {
-		git = gitprovider.NewGitHub(server.URL, "git-token")
-	} else {
-		git = gitprovider.NewGitLab(server.URL, "git-token")
+		client := gitprovider.NewGitHub(server.URL, "git-token")
+		return client, client.WithoutResponseSizeLimit()
 	}
+	client := gitprovider.NewGitLab(server.URL, "git-token")
+	return client, client.WithoutResponseSizeLimit()
+}
+
+func (f importFixture) app(t *testing.T, steps []importStep) *fiber.App {
+	t.Helper()
+	git, _ := f.git(t, steps)
 	app := fiber.New(fiber.Config{BodyLimit: entity.MaxFlowSize, DisableStartupMessage: true, ErrorHandler: APIErrorHandler})
 	RegisterFlowRoutes(app, service.NewFlows(f.provider, f.repository, git), "service-token")
 	return app
@@ -324,6 +338,16 @@ func (f importFixture) assertWrite(t *testing.T, r *http.Request, step importSte
 			t.Errorf("GitLab action metadata = %v, want action %s, path %s, last_commit_id %v, base64", action, wantAction, step.writePath, wantLastCommit)
 		}
 		content, _ = action["content"].(string)
+	}
+	if step.writeBlobSHA != "" {
+		hash := sha1.New()
+		fmt.Fprintf(hash, "blob %d\x00", step.writeSize)
+		size, err := io.Copy(hash, base64.NewDecoder(base64.StdEncoding, strings.NewReader(content)))
+		blob := fmt.Sprintf("%x", hash.Sum(nil))
+		if err != nil || size != int64(step.writeSize) || blob != step.writeBlobSHA {
+			t.Errorf("written flow = %d bytes, blob %s, error %v; want %d bytes, blob %s, nil", size, blob, err, step.writeSize, step.writeBlobSHA)
+		}
+		return
 	}
 	data, err := base64.StdEncoding.DecodeString(content)
 	if err != nil {

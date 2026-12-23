@@ -28,9 +28,11 @@ func (err *GitAuthenticationError) Error() string {
 }
 
 // GitPermissionError identifies a denied Git operation and whether it was a write.
+// Global is set when the provider identifies a repository-wide or branch-wide restriction.
 type GitPermissionError struct {
 	Operation string
 	Write     bool
+	Global    bool
 }
 
 func (err *GitPermissionError) Error() string {

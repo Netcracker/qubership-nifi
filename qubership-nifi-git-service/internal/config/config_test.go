@@ -6,35 +6,60 @@ import (
 )
 
 func TestLoad(t *testing.T) {
+	clearBatchArchiveEnvironment(t)
 	tests := []struct {
-		name       string
-		apiURL     string
-		listenAddr string
-		want       Settings
+		name        string
+		apiURL      string
+		listenAddr  string
+		archiveRoot string
+		archiveSize string
+		want        Settings
 	}{
 		{
-			name:       "github with custom listen address",
-			apiURL:     "https://github.example.com/api/v3///",
-			listenAddr: ":9090",
+			name:        "github with custom listen address and batch archive settings",
+			apiURL:      "https://github.example.com/api/v3///",
+			listenAddr:  ":9090",
+			archiveRoot: "nifi/versioned-flows",
+			archiveSize: "52428800",
 			want: Settings{
-				Provider:     "github",
-				APIURL:       "https://github.example.com/api/v3",
-				Repository:   "owner/repo",
-				GitToken:     "github-git-token",
-				ServiceToken: "github-service-token",
-				ListenAddr:   ":9090",
+				Provider:         "github",
+				APIURL:           "https://github.example.com/api/v3",
+				Repository:       "owner/repo",
+				GitToken:         "github-git-token",
+				ServiceToken:     "github-service-token",
+				ListenAddr:       ":9090",
+				BatchArchiveRoot: "nifi/versioned-flows",
+				BatchArchiveSize: 52428800,
 			},
 		},
 		{
 			name:   "gitlab with default listen address",
 			apiURL: "https://gitlab.example.com/api/v4",
 			want: Settings{
-				Provider:     "gitlab",
-				APIURL:       "https://gitlab.example.com/api/v4",
-				Repository:   "platform/data/nifi-flows",
-				GitToken:     "gitlab-git-token",
-				ServiceToken: "gitlab-service-token",
-				ListenAddr:   ":8080",
+				Provider:         "gitlab",
+				APIURL:           "https://gitlab.example.com/api/v4",
+				Repository:       "platform/data/nifi-flows",
+				GitToken:         "gitlab-git-token",
+				ServiceToken:     "gitlab-service-token",
+				ListenAddr:       ":8080",
+				BatchArchiveRoot: "/",
+				BatchArchiveSize: 26214400,
+			},
+		},
+		{
+			name:        "explicit archive root and smallest positive size limit",
+			apiURL:      "https://gitlab.example.com/api/v4",
+			archiveRoot: "/",
+			archiveSize: "1",
+			want: Settings{
+				Provider:         "gitlab",
+				APIURL:           "https://gitlab.example.com/api/v4",
+				Repository:       "platform/data/nifi-flows",
+				GitToken:         "gitlab-git-token",
+				ServiceToken:     "gitlab-service-token",
+				ListenAddr:       ":8080",
+				BatchArchiveRoot: "/",
+				BatchArchiveSize: 1,
 			},
 		},
 	}
@@ -47,6 +72,12 @@ func TestLoad(t *testing.T) {
 			t.Setenv("GIT_TOKEN", tt.want.GitToken)
 			t.Setenv("SERVICE_TOKEN", tt.want.ServiceToken)
 			t.Setenv("LISTEN_ADDR", tt.listenAddr)
+			if tt.archiveRoot != "" {
+				t.Setenv("BATCH_ARCHIVE_ROOT", tt.archiveRoot)
+			}
+			if tt.archiveSize != "" {
+				t.Setenv("BATCH_ARCHIVE_SIZE", tt.archiveSize)
+			}
 			if tt.listenAddr == "" {
 				if err := os.Unsetenv("LISTEN_ADDR"); err != nil {
 					t.Fatalf("unset LISTEN_ADDR: %v", err)
@@ -62,6 +93,7 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoadRejectsInvalidEnvironment(t *testing.T) {
+	clearBatchArchiveEnvironment(t)
 	t.Setenv("GIT_PROVIDER", "gitlab")
 	t.Setenv("GIT_API_URL", "https://gitlab.example.com/api/v4")
 	t.Setenv("GIT_REPOSITORY", "platform/data/nifi-flows")
@@ -73,6 +105,8 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 	const urlError = "GIT_API_URL must be an HTTPS API base URL without credentials, query, or fragment"
 	const repositoryError = "GIT_REPOSITORY must be a full repository path"
 	const tokenError = "GIT_TOKEN and SERVICE_TOKEN are required"
+	const rootError = "BATCH_ARCHIVE_ROOT must be / or a safe relative ZIP directory"
+	const sizeError = "BATCH_ARCHIVE_SIZE must be a positive integer"
 
 	tests := []struct {
 		name      string
@@ -97,6 +131,24 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 		{"blank Git token", "GIT_TOKEN", " \t ", tokenError},
 		{"empty service token", "SERVICE_TOKEN", "", tokenError},
 		{"blank service token", "SERVICE_TOKEN", "   ", tokenError},
+		{"empty archive root", "BATCH_ARCHIVE_ROOT", "", rootError},
+		{"absolute archive root", "BATCH_ARCHIVE_ROOT", "/nifi/flows", rootError},
+		{"archive root with trailing slash", "BATCH_ARCHIVE_ROOT", "nifi/flows/", rootError},
+		{"archive root with empty segment", "BATCH_ARCHIVE_ROOT", "nifi//flows", rootError},
+		{"current directory archive root", "BATCH_ARCHIVE_ROOT", ".", rootError},
+		{"archive root with current directory", "BATCH_ARCHIVE_ROOT", "nifi/./flows", rootError},
+		{"archive root with parent directory", "BATCH_ARCHIVE_ROOT", "nifi/../flows", rootError},
+		{"archive root with backslash", "BATCH_ARCHIVE_ROOT", `nifi\flows`, rootError},
+		{"Windows absolute archive root", "BATCH_ARCHIVE_ROOT", "C:/flows", rootError},
+		{"Windows drive-relative archive root", "BATCH_ARCHIVE_ROOT", "c:flows", rootError},
+		{"archive root with Git directory", "BATCH_ARCHIVE_ROOT", "nifi/.git", rootError},
+		{"archive root with control character", "BATCH_ARCHIVE_ROOT", "nifi/\tflows", rootError},
+		{"empty archive size", "BATCH_ARCHIVE_SIZE", "", sizeError},
+		{"zero archive size", "BATCH_ARCHIVE_SIZE", "0", sizeError},
+		{"negative archive size", "BATCH_ARCHIVE_SIZE", "-1", sizeError},
+		{"fractional archive size", "BATCH_ARCHIVE_SIZE", "1.5", sizeError},
+		{"archive size with units", "BATCH_ARCHIVE_SIZE", "1MiB", sizeError},
+		{"archive size overflow", "BATCH_ARCHIVE_SIZE", "999999999999999999999", sizeError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -106,5 +158,15 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 				t.Errorf("Load() with %s=%q = %+v, %v; want empty settings and error %q", tt.variable, tt.value, got, err, tt.wantError)
 			}
 		})
+	}
+}
+
+func clearBatchArchiveEnvironment(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{"BATCH_ARCHIVE_ROOT", "BATCH_ARCHIVE_SIZE"} {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatalf("unset %s: %v", name, err)
+		}
 	}
 }

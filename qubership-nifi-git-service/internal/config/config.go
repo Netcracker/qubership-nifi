@@ -5,22 +5,25 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
 )
 
-// Settings holds the connection, authentication, and listener settings for the service.
+// Settings holds the Git connection, authentication, listener, and batch import settings.
 type Settings struct {
-	Provider     string
-	APIURL       string
-	Repository   string
-	GitToken     string
-	ServiceToken string
-	ListenAddr   string
+	Provider         string
+	APIURL           string
+	Repository       string
+	GitToken         string
+	ServiceToken     string
+	ListenAddr       string
+	BatchArchiveRoot string
+	BatchArchiveSize int
 }
 
-// Load validates settings from environment variables and defaults the listen address to :8080.
+// Load reads and validates settings from environment variables, using defaults for optional settings.
 func Load() (Settings, error) {
 	cfg := Settings{
 		Provider:     os.Getenv("GIT_PROVIDER"),
@@ -46,6 +49,20 @@ func Load() (Settings, error) {
 	}
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = ":8080"
+	}
+	cfg.BatchArchiveRoot = "/"
+	if root, present := os.LookupEnv("BATCH_ARCHIVE_ROOT"); present {
+		cfg.BatchArchiveRoot = root
+	}
+	if cfg.BatchArchiveRoot != "/" && !entity.ValidArchivePath(cfg.BatchArchiveRoot) {
+		return Settings{}, errors.New("BATCH_ARCHIVE_ROOT must be / or a safe relative ZIP directory")
+	}
+	cfg.BatchArchiveSize = 25 << 20
+	if size, present := os.LookupEnv("BATCH_ARCHIVE_SIZE"); present {
+		cfg.BatchArchiveSize, err = strconv.Atoi(size)
+		if err != nil || cfg.BatchArchiveSize <= 0 {
+			return Settings{}, errors.New("BATCH_ARCHIVE_SIZE must be a positive integer")
+		}
 	}
 	return cfg, nil
 }

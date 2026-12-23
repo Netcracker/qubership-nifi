@@ -30,6 +30,22 @@ func APIErrorHandler(c *fiber.Ctx, err error) error {
 	return fiber.DefaultErrorHandler(c, err)
 }
 
+// NewAPIErrorHandler adds JSON batch body-limit responses to the existing API error handler.
+func NewAPIErrorHandler(maxArchiveSize int) fiber.ErrorHandler {
+	return func(c *fiber.Ctx, err error) error {
+		var failure *fiber.Error
+		if c.Method() == http.MethodPost && matchesBatchPath(c.Path(), c.App().Config()) && errors.As(err, &failure) {
+			switch failure.Code {
+			case http.StatusRequestEntityTooLarge:
+				return writeBatchImportError(c, batchRequestLimitError(maxArchiveSize))
+			case http.StatusBadRequest:
+				return writeBatchImportError(c, invalidBatchRequest("The multipart request could not be read."))
+			}
+		}
+		return APIErrorHandler(c, err)
+	}
+}
+
 // RegisterFlowRoutes registers the flow import endpoint with bearer token authentication.
 func RegisterFlowRoutes(app *fiber.App, flows service.Flows, serviceToken string) {
 	handler := importFlow(flows, serviceToken)
@@ -104,32 +120,6 @@ func writeFlowError(c *fiber.Ctx, failure apiError, reference map[string]any) er
 }
 
 func flowError(err error) apiError {
-	var authError *entity.GitAuthenticationError
-	var permissionError *entity.GitPermissionError
-	switch {
-	case errors.As(err, &authError):
-		return gitAuthenticationError(authError)
-	case errors.Is(err, entity.ErrInvalidFlowRequest), errors.Is(err, entity.ErrInvalidCoordinates):
-		return apiError{400, "INVALID_REQUEST", "The flow import parameters or child coordinates contain a missing or invalid field."}
-	case errors.Is(err, entity.ErrInvalidFlowFile):
-		return apiError{400, "INVALID_FLOW_FILE", "The request body must contain a valid JSON object."}
-	case errors.Is(err, entity.ErrRepositoryNotFound):
-		return repositoryNotFound
-	case errors.Is(err, entity.ErrTargetBranchNotFound):
-		return apiError{404, "TARGET_BRANCH_NOT_FOUND", "The target namespace branch could not be found."}
-	case errors.As(err, &permissionError):
-		return apiError{403, "IMPORT_FORBIDDEN", "The configured Git credentials or repository rules forbid this import."}
-	case errors.Is(err, entity.ErrTargetBranchChanged):
-		return apiError{409, "TARGET_BRANCH_CHANGED", "The verified Git snapshot or confirmed import commit is no longer reachable from the target branch. Retry the import."}
-	case errors.Is(err, entity.ErrTargetPathConflict):
-		return apiError{409, "TARGET_PATH_CONFLICT", "The destination or an ancestor conflicts with an existing Git entry."}
-	case errors.Is(err, entity.ErrChildFlowNotFound):
-		return apiError{422, "CHILD_FLOW_NOT_FOUND", "The referenced child flow could not be found in the configured repository."}
-	case errors.Is(err, entity.ErrChildFlowVersionNotFound):
-		return apiError{422, "CHILD_FLOW_VERSION_NOT_FOUND", "Could not find a commit for the referenced child flow on the target branch."}
-	case errors.Is(err, entity.ErrGitRateLimited):
-		return apiError{502, "PROVIDER_ERROR", "The Git provider rate limit was exceeded. Retry after the limit resets."}
-	default:
-		return providerError
-	}
+	status, detail := entity.DescribeImportError(err)
+	return apiError{status, detail.Code, detail.Message}
 }

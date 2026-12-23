@@ -16,7 +16,7 @@ See the [API reference](docs/api-reference.md) for request examples, responses, 
 ## Configuration
 
 Set these environment variables before starting the service locally, in Docker, or in Kubernetes.
-All variables are required except `LISTEN_ADDR`.
+The Git connection and token variables are required. The listener address and batch archive settings have defaults.
 
 | Variable | Value |
 | --- | --- |
@@ -26,6 +26,12 @@ All variables are required except `LISTEN_ADDR`.
 | `GIT_TOKEN` | Git provider token with permission to read the repository, create branches, and commit files. |
 | `SERVICE_TOKEN` | Bearer token that clients send to this service. |
 | `LISTEN_ADDR` | Optional listen address. Defaults to `:8080`. |
+| `BATCH_ARCHIVE_ROOT` | Directory containing bucket directories inside a ZIP archive. Defaults to `/` (archive root). |
+| `BATCH_ARCHIVE_SIZE` | Maximum uploaded ZIP size in bytes. Defaults to `26214400` (25 MiB). |
+
+Use `/` or a relative directory such as `nifi/versioned-flows` for `BATCH_ARCHIVE_ROOT`. Separate directory names
+with `/` and omit trailing slashes, empty components, and the reserved path segments `.`, `..`, and `.git`.
+Set `BATCH_ARCHIVE_SIZE` to a positive integer. Both batch archive settings are validated at startup.
 
 ## Run
 
