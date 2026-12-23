@@ -117,7 +117,7 @@ Adjust the `variables:` block for that repository:
 
 ```yaml
 variables:
-  FLOW_DIFF_PATH: "nifi/versioned-flow"   # directory with the NiFi flow exports to diff
+  FLOW_DIFF_PATH: "nifi/versioned-flows"   # directory with the NiFi flow exports to diff
 ```
 
 ### 7. Test it

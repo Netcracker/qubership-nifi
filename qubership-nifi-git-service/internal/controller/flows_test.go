@@ -28,7 +28,7 @@ import (
 const (
 	importURL      = "/api/v1/flow/import/orders/parent?namespace=dev"
 	importTarget   = "nifi-dev"
-	importPath     = "nifi/versioned-flow/orders/parent.json"
+	importPath     = "nifi/versioned-flows/orders/parent.json"
 	importHead     = "1111111111111111111111111111111111111111"
 	importNext     = "2222222222222222222222222222222222222222"
 	importChild    = "3333333333333333333333333333333333333333"
@@ -120,14 +120,14 @@ func (f importFixture) childRead(repository, ref, bucket, name, content, lastCom
 func (f importFixture) fileSteps(repository, ref, bucket, name, content, lastCommit, kind string, metadataOnly bool) []importStep {
 	base := f.base(repository)
 	fileName := name + ".json"
-	parent := "nifi/versioned-flow/" + bucket
+	parent := "nifi/versioned-flows/" + bucket
 	path := parent + "/" + fileName
 	encoded := base64.StdEncoding.EncodeToString([]byte(content))
 	blob := testBlobSHA(content)
 	query := url.Values{"ref": {ref}}
 	if f.provider == "github" {
-		filePath := "/contents/nifi/versioned-flow/" + url.PathEscape(bucket) + "/" + url.PathEscape(fileName)
-		dirPath := "/contents/nifi/versioned-flow/" + url.PathEscape(bucket)
+		filePath := "/contents/nifi/versioned-flows/" + url.PathEscape(bucket) + "/" + url.PathEscape(fileName)
+		dirPath := "/contents/nifi/versioned-flows/" + url.PathEscape(bucket)
 		file := importStep{method: "GET", path: base + filePath, query: query, status: 404, body: `{"message":"Not Found"}`, accept: "application/vnd.github.object+json"}
 		dir := importStep{method: "GET", path: base + dirPath, query: query, status: 200, body: `{"type":"dir","entries":[]}`, accept: "application/vnd.github.object+json"}
 		if kind == "tree" {
@@ -184,7 +184,7 @@ func (f importFixture) fileVersion(ref, bucket, flow, sha string) []importStep {
 		return nil
 	}
 	return []importStep{{method: "GET", path: f.base(f.repository) + "/commits",
-		query:  url.Values{"sha": {ref}, "path": {"nifi/versioned-flow/" + bucket + "/" + flow + ".json"}, "per_page": {"1"}},
+		query:  url.Values{"sha": {ref}, "path": {"nifi/versioned-flows/" + bucket + "/" + flow + ".json"}, "per_page": {"1"}},
 		status: 200, body: fmt.Sprintf(`[{"sha":%q}]`, sha)}}
 }
 
@@ -378,7 +378,7 @@ func performImport(t *testing.T, app *fiber.App, body string) *http.Response {
 func (f importFixture) assertSuccess(t *testing.T, response *http.Response, sha string, created bool) {
 	t.Helper()
 	var result entity.FlowImportResponse
-	want := entity.FlowImportResponse{Provider: f.provider, Repository: f.repository, BranchName: "nifi-dev", CommitSHA: sha, CommitCreated: created, Path: "nifi/versioned-flow/orders/parent.json"}
+	want := entity.FlowImportResponse{Provider: f.provider, Repository: f.repository, BranchName: "nifi-dev", CommitSHA: sha, CommitCreated: created, Path: "nifi/versioned-flows/orders/parent.json"}
 	if err := json.NewDecoder(response.Body).Decode(&result); err != nil || response.StatusCode != 200 || result != want {
 		t.Errorf("import = HTTP %d, %+v, decode error %v; want HTTP 200, %+v", response.StatusCode, result, err, want)
 	}
@@ -497,7 +497,11 @@ func TestImportMissingChildInConfiguredRepository(t *testing.T) {
 						ref["storageLocation"] = tt.storage
 					}
 					steps := append(f.begin(), f.childRead(f.repository, importHead, "shared", "lost", "", "", "")...)
-					assertImportError(t, performImport(t, f.app(t, steps), jsonText(map[string]any{"versionedFlowCoordinates": ref})), 422, "CHILD_FLOW_NOT_FOUND", ref)
+					message := assertImportError(t, performImport(t, f.app(t, steps), jsonText(map[string]any{"versionedFlowCoordinates": ref})), 422, "CHILD_FLOW_NOT_FOUND", ref)
+					const want = "Could not find the referenced child flow on the target branch. Check that the child was imported into this namespace."
+					if message != want {
+						t.Errorf("import error message = %q, want %q", message, want)
+					}
 				})
 			}
 		})
@@ -570,6 +574,23 @@ func TestImportRequestValidation(t *testing.T) {
 			for _, tt := range tests {
 				t.Run(tt.name, func(t *testing.T) {
 					assertImportError(t, callImport(t, f.app(t, nil), tt.target, tt.token, tt.media, tt.body), tt.status, tt.code, nil)
+				})
+			}
+		})
+	}
+}
+
+func TestImportRejectsFlowNamesContainingJSON(t *testing.T) {
+	for _, f := range importFixtures {
+		t.Run(f.provider, func(t *testing.T) {
+			for _, name := range []string{"orders.json", "orders.json.to.csv", "orders%2Ejson.to.csv"} {
+				t.Run(name, func(t *testing.T) {
+					target := "/api/v1/flow/import/orders/" + name + "?namespace=dev"
+					message := assertImportError(t, callImport(t, f.app(t, nil), target, "service-token", "application/json", `{}`), 400, "INVALID_REQUEST", nil)
+					const want = "Specify one path segment each for bucketName and flowName. Remove .json from flowName."
+					if message != want {
+						t.Errorf("import error message = %q, want %q", message, want)
+					}
 				})
 			}
 		})
@@ -682,7 +703,7 @@ func TestImportAcceptsEncodedPathSegments(t *testing.T) {
 			steps = append(steps, f.head(importHead))
 			app := f.app(t, steps)
 			response := callImport(t, app, "/api/v1/flow/import/sales%20ops/day%2Bend?namespace=dev", "service-token", "application/json", "{}")
-			want := entity.FlowImportResponse{Provider: f.provider, Repository: f.repository, BranchName: "nifi-dev", CommitSHA: importHead, Path: "nifi/versioned-flow/sales ops/day+end.json"}
+			want := entity.FlowImportResponse{Provider: f.provider, Repository: f.repository, BranchName: "nifi-dev", CommitSHA: importHead, Path: "nifi/versioned-flows/sales ops/day+end.json"}
 			var got entity.FlowImportResponse
 			if err := json.NewDecoder(response.Body).Decode(&got); err != nil || response.StatusCode != 200 || got != want {
 				t.Errorf("encoded path import = %d, %+v, %v; want 200, %+v", response.StatusCode, got, err, want)
@@ -698,6 +719,7 @@ func TestImportRejectsInvalidChildCoordinateBeforeGitCalls(t *testing.T) {
 				{"invalid coordinates type", `{"versionedFlowCoordinates":[]}`},
 				{"missing flow ID", `{"versionedFlowCoordinates":{"bucketId":"shared"}}`},
 				{"flow ID includes extension", `{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"child.json"}}`},
+				{"flow ID contains embedded JSON substring", `{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"child.json.v2"}}`},
 				{"path traversal", `{"versionedFlowCoordinates":{"bucketId":"../shared","flowId":"child"}}`},
 				{"invalid branch", `{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"child","branch":"refs/heads/main"}}`},
 				{"invalid storageLocation type", `{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"child","storageLocation":{},"branch":"main"}}`},
@@ -816,7 +838,7 @@ func TestImportGitLabTreePagination(t *testing.T) {
 	var entries []string
 	for i := 0; i < 100; i++ {
 		name := fmt.Sprintf("other-%03d.json", i)
-		entry := gitlabTreeEntry("nifi/versioned-flow/orders/"+name, name, "blob", "100644", importBlob)
+		entry := gitlabTreeEntry("nifi/versioned-flows/orders/"+name, name, "blob", "100644", importBlob)
 		entries = append(entries, strings.TrimSuffix(strings.TrimPrefix(entry, "["), "]"))
 	}
 	fullPage := "[" + strings.Join(entries, ",") + "]"
@@ -833,7 +855,7 @@ func TestImportGitLabTreePagination(t *testing.T) {
 		pageOne := pageTwo
 		pageOne.body = fullPage
 		pageOne.headers = map[string]string{"X-Next-Page": "2"}
-		pageTwo.query = url.Values{"ref": {importHead}, "per_page": {"100"}, "page": {"2"}, "path": {"nifi/versioned-flow/orders"}}
+		pageTwo.query = url.Values{"ref": {importHead}, "per_page": {"100"}, "page": {"2"}, "path": {"nifi/versioned-flows/orders"}}
 		steps := append(f.begin(), reads[:len(reads)-1]...)
 		steps = append(steps, pageOne, pageTwo, f.head(importHead))
 		f.assertSuccess(t, performImport(t, f.app(t, steps), `{}`), importHead, false)
@@ -1009,19 +1031,19 @@ func TestImportGitHubFullContentsListingFallsBackToTree(t *testing.T) {
 	reads := f.parent(importHead, content, "blob")
 	entries := make([]map[string]string, 0, 1000)
 	for i := 0; i < 1000; i++ {
-		entries = append(entries, map[string]string{"type": "file", "path": fmt.Sprintf("nifi/versioned-flow/orders/other-%04d.json", i), "sha": importBlob})
+		entries = append(entries, map[string]string{"type": "file", "path": fmt.Sprintf("nifi/versioned-flows/orders/other-%04d.json", i), "sha": importBlob})
 	}
 	reads[1].body = jsonText(map[string]any{"type": "dir", "entries": entries})
 	steps := append(f.begin(), reads...)
 	base := f.base(f.repository)
 	rootTree := testTreeSHA(f.repository, importHead, "")
 	nifiTree := testTreeSHA(f.repository, importHead, "nifi")
-	flowTree := testTreeSHA(f.repository, importHead, "nifi/versioned-flow")
-	bucketTree := testTreeSHA(f.repository, importHead, "nifi/versioned-flow/orders")
+	flowTree := testTreeSHA(f.repository, importHead, "nifi/versioned-flows")
+	bucketTree := testTreeSHA(f.repository, importHead, "nifi/versioned-flows/orders")
 	steps = append(steps,
 		importStep{method: "GET", path: base + "/git/commits/" + importHead, status: 200, body: fmt.Sprintf(`{"sha":%q,"tree":{"sha":%q}}`, importHead, rootTree)},
 		importStep{method: "GET", path: base + "/git/trees/" + rootTree, status: 200, body: githubTreeEntry("nifi", "tree", "040000", nifiTree)},
-		importStep{method: "GET", path: base + "/git/trees/" + nifiTree, status: 200, body: githubTreeEntry("versioned-flow", "tree", "040000", flowTree)},
+		importStep{method: "GET", path: base + "/git/trees/" + nifiTree, status: 200, body: githubTreeEntry("versioned-flows", "tree", "040000", flowTree)},
 		importStep{method: "GET", path: base + "/git/trees/" + flowTree, status: 200, body: githubTreeEntry("orders", "tree", "040000", bucketTree)},
 		importStep{method: "GET", path: base + "/git/trees/" + bucketTree, status: 200, body: githubTreeEntry("parent.json", "blob", "100644", testBlobSHA(content))})
 	steps = append(steps, f.parentVersion(importHead, importHead)...)
@@ -1513,7 +1535,7 @@ func TestImportComparesNestedSnapshotMetadata(t *testing.T) {
 
 func TestImportUsesDestinationFilenameForFlowIdentifiers(t *testing.T) {
 	const flowName = "report v1.2"
-	const filePath = "nifi/versioned-flow/orders/report v1.2.json"
+	const filePath = "nifi/versioned-flows/orders/report v1.2.json"
 	const incoming = `{"flow":{"identifier":"source"},"flowContents":{"identifier":"root-group"},"snapshotMetadata":{"flowIdentifier":"source"}}`
 	const want = `{"flow":{"identifier":"report v1.2"},"flowContents":{"identifier":"root-group"},"snapshotMetadata":{"flowIdentifier":"report v1.2"}}`
 	for _, f := range importFixtures {
@@ -1522,7 +1544,7 @@ func TestImportUsesDestinationFilenameForFlowIdentifiers(t *testing.T) {
 			write := f.writeExpected(want, "Import NiFi flow "+filePath, false, 201)
 			write.writePath = filePath
 			if f.provider == "github" {
-				write.path = f.base(f.repository) + "/contents/nifi/versioned-flow/orders/report%20v1.2.json"
+				write.path = f.base(f.repository) + "/contents/nifi/versioned-flows/orders/report%20v1.2.json"
 			}
 			steps = append(steps, f.head(importHead), write, f.head(importNext))
 			response := callImport(t, f.app(t, steps), "/api/v1/flow/import/orders/report%20v1.2?namespace=dev", "service-token", "application/json", incoming)

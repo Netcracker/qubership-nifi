@@ -17,7 +17,10 @@ import (
 
 const importRoute = "/api/v1/flow/import"
 
-var flowLimitExceeded = apiError{http.StatusRequestEntityTooLarge, "FLOW_FILE_LIMIT_EXCEEDED", "The flow request exceeds the 10 MiB size limit."}
+var (
+	flowLimitExceeded = apiError{http.StatusRequestEntityTooLarge, "FLOW_FILE_LIMIT_EXCEEDED", "The flow request exceeds the 10 MiB size limit."}
+	invalidFlowPath   = apiError{http.StatusBadRequest, "INVALID_REQUEST", "Specify one path segment each for bucketName and flowName. Remove .json from flowName."}
+)
 
 // APIErrorHandler renders import body-limit errors even if Fiber rejects the
 // request before dispatching it to the import handler.
@@ -50,12 +53,12 @@ func importFlow(flows service.Flows, serviceToken string) fiber.Handler {
 		path, rawQuery, _ := strings.Cut(c.OriginalURL(), "?")
 		parts := strings.Split(strings.TrimPrefix(path, importRoute+"/"), "/")
 		if len(parts) != 2 {
-			return writeFlowError(c, apiError{400, "INVALID_REQUEST", "Specify one bucketName and one flowName path segment."}, nil)
+			return writeFlowError(c, invalidFlowPath, nil)
 		}
 		bucket, bucketErr := url.PathUnescape(parts[0])
 		flowName, flowErr := url.PathUnescape(parts[1])
 		if bucketErr != nil || flowErr != nil || !entity.ValidFlowSegment(bucket) || !entity.ValidFlowName(flowName) {
-			return writeFlowError(c, apiError{400, "INVALID_REQUEST", "bucketName and flowName must be valid single path segments. Omit the .json extension from flowName."}, nil)
+			return writeFlowError(c, invalidFlowPath, nil)
 		}
 		query, err := url.ParseQuery(rawQuery)
 		namespaces := query["namespace"]
@@ -124,7 +127,7 @@ func flowError(err error) apiError {
 	case errors.Is(err, entity.ErrTargetPathConflict):
 		return apiError{409, "TARGET_PATH_CONFLICT", "The destination or an ancestor conflicts with an existing Git entry."}
 	case errors.Is(err, entity.ErrChildFlowNotFound):
-		return apiError{422, "CHILD_FLOW_NOT_FOUND", "The referenced child flow could not be found in the configured repository."}
+		return apiError{422, "CHILD_FLOW_NOT_FOUND", "Could not find the referenced child flow on the target branch. Check that the child was imported into this namespace."}
 	case errors.Is(err, entity.ErrChildFlowVersionNotFound):
 		return apiError{422, "CHILD_FLOW_VERSION_NOT_FOUND", "Could not find a commit for the referenced child flow on the target branch."}
 	case errors.Is(err, entity.ErrGitRateLimited):

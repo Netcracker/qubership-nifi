@@ -86,14 +86,14 @@ func ValidFlowSegment(segment string) bool {
 		}) == -1
 }
 
-// ValidFlowName reports whether name is a valid flow path segment without a .json suffix.
+// ValidFlowName reports whether name is a valid flow path segment without any .json substring.
 func ValidFlowName(name string) bool {
-	return ValidFlowSegment(name) && !strings.HasSuffix(name, ".json")
+	return ValidFlowSegment(name) && !strings.Contains(name, ".json")
 }
 
 // FlowPath returns the repository-relative NiFi snapshot path for a bucket and flow.
 func FlowPath(bucket, flow string) string {
-	return "nifi/versioned-flow/" + bucket + "/" + flow + ".json"
+	return "nifi/versioned-flows/" + bucket + "/" + flow + ".json"
 }
 
 // DecodeFlow decodes a single UTF-8 JSON object and preserves numbers as [json.Number].
