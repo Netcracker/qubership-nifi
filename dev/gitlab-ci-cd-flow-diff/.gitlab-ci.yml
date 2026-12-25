@@ -6,7 +6,7 @@ workflow:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 variables:
-  FLOW_DIFF_PATH: "nifi/versioned-flow"
+  FLOW_DIFF_PATH: "nifi/versioned-flows"
 
 flow-diff:
   stage: flow-diff

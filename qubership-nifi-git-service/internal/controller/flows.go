@@ -17,7 +17,10 @@ import (
 
 const importRoute = "/api/v1/flow/import"
 
-var flowLimitExceeded = apiError{http.StatusRequestEntityTooLarge, "FLOW_FILE_LIMIT_EXCEEDED", "The flow request exceeds the 10 MiB size limit."}
+var (
+	flowLimitExceeded = apiError{http.StatusRequestEntityTooLarge, "FLOW_FILE_LIMIT_EXCEEDED", "The flow request exceeds the 10 MiB size limit."}
+	invalidFlowPath   = apiError{http.StatusBadRequest, "INVALID_REQUEST", "Specify one path segment each for bucketName and flowName. Remove .json from flowName."}
+)
 
 // APIErrorHandler renders import body-limit errors even if Fiber rejects the
 // request before dispatching it to the import handler.
@@ -66,12 +69,12 @@ func importFlow(flows service.Flows, serviceToken string) fiber.Handler {
 		path, rawQuery, _ := strings.Cut(c.OriginalURL(), "?")
 		parts := strings.Split(strings.TrimPrefix(path, importRoute+"/"), "/")
 		if len(parts) != 2 {
-			return writeFlowError(c, apiError{400, "INVALID_REQUEST", "Specify one bucketName and one flowName path segment."}, nil)
+			return writeFlowError(c, invalidFlowPath, nil)
 		}
 		bucket, bucketErr := url.PathUnescape(parts[0])
 		flowName, flowErr := url.PathUnescape(parts[1])
 		if bucketErr != nil || flowErr != nil || !entity.ValidFlowSegment(bucket) || !entity.ValidFlowName(flowName) {
-			return writeFlowError(c, apiError{400, "INVALID_REQUEST", "bucketName and flowName must be valid single path segments. Omit the .json extension from flowName."}, nil)
+			return writeFlowError(c, invalidFlowPath, nil)
 		}
 		query, err := url.ParseQuery(rawQuery)
 		namespaces := query["namespace"]

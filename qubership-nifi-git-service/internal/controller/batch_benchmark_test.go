@@ -91,7 +91,7 @@ func batchBenchmarkData(b *testing.B) ([]benchmarkFlow, []byte, int) {
 		if _, err := io.WriteString(file, content); err != nil {
 			b.Fatal(err)
 		}
-		flows = append(flows, benchmarkFlow{bucket: bucket, name: name, path: "nifi/versioned-flow/" + bucket + "/" + name + ".json", content: content})
+		flows = append(flows, benchmarkFlow{bucket: bucket, name: name, path: "nifi/versioned-flows/" + bucket + "/" + name + ".json", content: content})
 		jsonBytes += len(content)
 	}
 	if err := writer.Close(); err != nil {
@@ -170,7 +170,7 @@ func benchmarkDirectoryResponse(provider, bucket string, directory map[string]be
 	sort.Strings(names)
 	entries := make([]map[string]string, 0, len(names))
 	for _, name := range names {
-		path := "nifi/versioned-flow/" + bucket + "/" + name
+		path := "nifi/versioned-flows/" + bucket + "/" + name
 		blob := directory[name].blob
 		if provider == "github" {
 			entries = append(entries, map[string]string{"path": path, "type": "file", "sha": blob})

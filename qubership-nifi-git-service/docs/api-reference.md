@@ -71,7 +71,7 @@ The HTTP 413 response uses a plain-text body (`Request Entity Too Large`).
 
 The import endpoint requires the complete NiFi flow as a JSON object and an
 existing namespace branch. It creates or updates the flow file under
-`nifi/versioned-flow/<bucketName>/<flowName>.json` in the configured repository.
+`nifi/versioned-flows/<bucketName>/<flowName>.json` in the configured repository.
 
 ```sh
 curl -X POST 'http://localhost:8080/api/v1/flow/import/orders/parent?namespace=orders-dev' \
@@ -81,9 +81,10 @@ curl -X POST 'http://localhost:8080/api/v1/flow/import/orders/parent?namespace=o
 ```
 
 The bucket and flow names must each be a non-empty path segment. Percent-encode
-special characters, omit slashes and reserved segments, and omit the `.json`
-extension from the flow name. The namespace follows the branch naming rules
-above. The maximum transmitted and decoded request body size is 10 MiB.
+special characters and omit slashes and reserved segments. Remove every `.json`
+substring from `flowName` and child `flowId` values. Names such as `orders.v2`
+are valid. The namespace follows the branch naming rules above. The maximum
+transmitted and decoded request body size is 10 MiB.
 Uncompressed JSON and a single gzip, deflate, Brotli, or zstd content coding
 are supported.
 
@@ -115,7 +116,7 @@ become the Git commit message. The service returns HTTP 200 with the result.
   "branchName": "nifi-orders-dev",
   "commitSha": "2f6d2cc854d049fe950d6349edd8cadc43ca3ac2",
   "commitCreated": true,
-  "path": "nifi/versioned-flow/orders/parent.json"
+  "path": "nifi/versioned-flows/orders/parent.json"
 }
 ```
 

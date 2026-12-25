@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	batchApplicationPath = "nifi/versioned-flow/application/main.json"
-	batchBillingPath     = "nifi/versioned-flow/billing/payments.json"
+	batchApplicationPath = "nifi/versioned-flows/application/main.json"
+	batchBillingPath     = "nifi/versioned-flows/billing/payments.json"
 	batchDependencyError = "DEPENDENCY_NOT_IMPORTED"
 	batchPathConflict    = "The destination or an ancestor conflicts with an existing Git entry."
 	batchRateLimit       = "The Git provider rate limit was exceeded. Retry after the limit resets."
@@ -104,7 +104,7 @@ func TestImportBatchSkipsFlowWithMissingExternalChild(t *testing.T) {
 	}{
 		{
 			name: "missing child file", steps: []sharedImportStep{{call: "metadata " + initialHead + " " + sharedChildPath, err: entity.ErrGitNotFound}},
-			code: "CHILD_FLOW_NOT_FOUND", message: "The referenced child flow could not be found in the configured repository.",
+			code: "CHILD_FLOW_NOT_FOUND", message: "Could not find the referenced child flow on the target branch. Check that the child was imported into this namespace.",
 		},
 		{
 			name: "missing child version", steps: []sharedImportStep{

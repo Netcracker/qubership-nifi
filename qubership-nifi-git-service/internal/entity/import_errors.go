@@ -39,7 +39,7 @@ func DescribeImportError(err error) (int, BatchFlowError) {
 	case errors.Is(err, ErrTargetPathConflict):
 		return http.StatusConflict, BatchFlowError{"TARGET_PATH_CONFLICT", "The destination or an ancestor conflicts with an existing Git entry."}
 	case errors.Is(err, ErrChildFlowNotFound):
-		return http.StatusUnprocessableEntity, BatchFlowError{"CHILD_FLOW_NOT_FOUND", "The referenced child flow could not be found in the configured repository."}
+		return http.StatusUnprocessableEntity, BatchFlowError{"CHILD_FLOW_NOT_FOUND", "Could not find the referenced child flow on the target branch. Check that the child was imported into this namespace."}
 	case errors.Is(err, ErrChildFlowVersionNotFound):
 		return http.StatusUnprocessableEntity, BatchFlowError{"CHILD_FLOW_VERSION_NOT_FOUND", "Could not find a commit for the referenced child flow on the target branch."}
 	case errors.Is(err, ErrDependencyNotImported):

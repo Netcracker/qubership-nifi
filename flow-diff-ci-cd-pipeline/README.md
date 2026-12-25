@@ -68,7 +68,7 @@ Adjust the `variables:` block for that repository:
 
 ```yaml
 variables:
-  FLOW_DIFF_PATH: "nifi/versioned-flow"   # directory with the NiFi flow exports to diff
+  FLOW_DIFF_PATH: "nifi/versioned-flows"   # directory with the NiFi flow exports to diff
 ```
 
 The `flow-diff:` job runs in the `ghcr.io/netcracker/qubership-nifi-flow-diff-cli` image. Every qubership-nifi release

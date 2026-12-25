@@ -116,7 +116,7 @@ func TestGitAPIIdentifiesScopeOfWritePermissionDenied(t *testing.T) {
 func TestBatchGitClientsReadFilesAboveResponseSizeLimit(t *testing.T) {
 	const (
 		repository  = "owner/repo"
-		path        = "nifi/versioned-flow/bucket/flow.json"
+		path        = "nifi/versioned-flows/bucket/flow.json"
 		ref         = "1111111111111111111111111111111111111111"
 		blob        = "2222222222222222222222222222222222222222"
 		encodedSize = (64 << 20) + 4
@@ -132,7 +132,7 @@ func TestBatchGitClientsReadFilesAboveResponseSizeLimit(t *testing.T) {
 				switch req.URL.Path {
 				case "/repos/owner/repo/contents/" + path:
 					content = fmt.Sprintf(`{"type":"file","path":%q,"sha":%q,"encoding":"none","content":""}`, path, blob)
-				case "/repos/owner/repo/contents/nifi/versioned-flow/bucket":
+				case "/repos/owner/repo/contents/nifi/versioned-flows/bucket":
 					content = fmt.Sprintf(`{"type":"dir","entries":[{"type":"file","path":%q,"sha":%q}]}`, path, blob)
 				case "/repos/owner/repo/git/blobs/" + blob:
 					prefix := fmt.Sprintf(`{"sha":%q,"encoding":"base64","content":"`, blob)

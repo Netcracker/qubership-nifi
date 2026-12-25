@@ -12,7 +12,7 @@ import (
 func TestImportBatchCreatesUpdatesAndReusesFlowVersions(t *testing.T) {
 	const (
 		root        = "nifi/versioned-flows"
-		billingPath = "nifi/versioned-flow/billing/parent.json"
+		billingPath = "nifi/versioned-flows/billing/parent.json"
 		billingSHA  = advancedHead
 	)
 	archive := makeBatchZIP(t,
@@ -192,7 +192,7 @@ func TestImportBatchRejectsInvalidRequestBeforeGitCalls(t *testing.T) {
 }
 
 func TestImportBatchRejectsRewrittenVerifiedTipBetweenFlows(t *testing.T) {
-	const firstPath = "nifi/versioned-flow/billing/flow.json"
+	const firstPath = "nifi/versioned-flows/billing/flow.json"
 	archive := makeBatchZIP(t,
 		batchZIPEntry{name: "billing/flow.json", content: `{}`},
 		batchZIPEntry{name: "orders/parent.json", content: `{}`},
@@ -227,7 +227,7 @@ func TestImportBatchRejectsRewrittenVerifiedTipBetweenFlows(t *testing.T) {
 }
 
 func TestImportBatchAcceptsAdvanceFromLatestVerifiedTip(t *testing.T) {
-	const firstPath = "nifi/versioned-flow/billing/flow.json"
+	const firstPath = "nifi/versioned-flows/billing/flow.json"
 	archive := makeBatchZIP(t,
 		batchZIPEntry{name: "billing/flow.json", content: `{}`},
 		batchZIPEntry{name: "orders/parent.json", content: `{}`},

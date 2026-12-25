@@ -40,10 +40,10 @@ class ExportTransformIT {
         // --- Setup: copy test resources to temp directory ---
         Path resourcesDir = Path.of("src/test/resources");
         Path configSource = resourcesDir.resolve("conf-for-it.yaml");
-        Path flowDirSource = resourcesDir.resolve("nifi/versioned-flow");
+        Path flowDirSource = resourcesDir.resolve("nifi/versioned-flows");
 
         Path configTarget = tempDir.resolve("conf-for-it.yaml");
-        Path flowDirTarget = tempDir.resolve("nifi/versioned-flow");
+        Path flowDirTarget = tempDir.resolve("nifi/versioned-flows");
 
         Files.copy(configSource, configTarget, StandardCopyOption.REPLACE_EXISTING);
         copyDirectory(flowDirSource, flowDirTarget);

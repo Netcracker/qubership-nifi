@@ -13,12 +13,12 @@ import (
 
 func TestOrderBatchFlows(t *testing.T) {
 	const (
-		a = "nifi/versioned-flow/bucket/a.json"
-		b = "nifi/versioned-flow/bucket/b.json"
-		c = "nifi/versioned-flow/bucket/c.json"
-		d = "nifi/versioned-flow/bucket/d.json"
-		e = "nifi/versioned-flow/bucket/e.json"
-		f = "nifi/versioned-flow/external/f.json"
+		a = "nifi/versioned-flows/bucket/a.json"
+		b = "nifi/versioned-flows/bucket/b.json"
+		c = "nifi/versioned-flows/bucket/c.json"
+		d = "nifi/versioned-flows/bucket/d.json"
+		e = "nifi/versioned-flows/bucket/e.json"
+		f = "nifi/versioned-flows/external/f.json"
 	)
 	tests := []struct {
 		name  string
@@ -109,9 +109,9 @@ func TestOrderBatchFlowsFromArchive(t *testing.T) {
 		t.Fatalf("orderBatchFlows(): %v", err)
 	}
 	wantPaths := []string{
-		"nifi/versioned-flow/shared/customer.json",
-		"nifi/versioned-flow/billing/parent.json",
-		"nifi/versioned-flow/orders/parent.json",
+		"nifi/versioned-flows/shared/customer.json",
+		"nifi/versioned-flows/billing/parent.json",
+		"nifi/versioned-flows/orders/parent.json",
 	}
 	if got := batchFlowPaths(ordered); !slices.Equal(got, wantPaths) {
 		t.Fatalf("orderBatchFlows() = %v, want %v", got, wantPaths)
@@ -124,7 +124,7 @@ func TestOrderBatchFlowsFromArchive(t *testing.T) {
 	if !slices.Equal(entryPaths, wantEntries) {
 		t.Errorf("ordered ZIP entries = %v, want %v", entryPaths, wantEntries)
 	}
-	wantChildren := []string{"nifi/versioned-flow/shared/customer.json", "nifi/versioned-flow/external/lookup.json"}
+	wantChildren := []string{"nifi/versioned-flows/shared/customer.json", "nifi/versioned-flows/external/lookup.json"}
 	for _, parent := range ordered[1:] {
 		if !slices.Equal(parent.childPaths, wantChildren) {
 			t.Errorf("%q child paths = %v, want %v", parent.path, parent.childPaths, wantChildren)
@@ -134,11 +134,11 @@ func TestOrderBatchFlowsFromArchive(t *testing.T) {
 
 func TestOrderBatchFlowsRejectsCycles(t *testing.T) {
 	const (
-		a = "nifi/versioned-flow/bucket/a.json"
-		b = "nifi/versioned-flow/bucket/b.json"
-		c = "nifi/versioned-flow/bucket/c.json"
-		d = "nifi/versioned-flow/bucket/d.json"
-		e = "nifi/versioned-flow/bucket/e.json"
+		a = "nifi/versioned-flows/bucket/a.json"
+		b = "nifi/versioned-flows/bucket/b.json"
+		c = "nifi/versioned-flows/bucket/c.json"
+		d = "nifi/versioned-flows/bucket/d.json"
+		e = "nifi/versioned-flows/bucket/e.json"
 	)
 	tests := []struct {
 		name      string
@@ -198,7 +198,7 @@ func TestOrderBatchFlowsHandlesLongDependencyChain(t *testing.T) {
 	const count = 2048
 	flows := make([]batchFlow, count)
 	for i := range flows {
-		flows[i].path = fmt.Sprintf("nifi/versioned-flow/bucket/flow-%04d.json", i)
+		flows[i].path = fmt.Sprintf("nifi/versioned-flows/bucket/flow-%04d.json", i)
 	}
 	for i := range flows[:count-1] {
 		flows[i].childPaths = []string{flows[i+1].path}
@@ -217,7 +217,7 @@ func TestOrderBatchFlowsHandlesLongDependencyChain(t *testing.T) {
 func TestOrderBatchFlowsStopsOnCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	flows := []batchFlow{{path: "nifi/versioned-flow/bucket/flow.json"}}
+	flows := []batchFlow{{path: "nifi/versioned-flows/bucket/flow.json"}}
 	ordered, err := orderBatchFlows(ctx, flows)
 	if ordered != nil || !errors.Is(err, context.Canceled) {
 		t.Errorf("orderBatchFlows() with canceled context = %v, %v; want nil, context.Canceled", ordered, err)

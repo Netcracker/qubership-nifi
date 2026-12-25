@@ -14,9 +14,9 @@ import (
 const (
 	sharedRepository = "platform/data/nifi-flows"
 	sharedBranch     = "nifi-dev"
-	sharedParentPath = "nifi/versioned-flow/orders/parent.json"
-	sharedChildPath  = "nifi/versioned-flow/shared/customer.json"
-	externalPath     = "nifi/versioned-flow/external/lookup.json"
+	sharedParentPath = "nifi/versioned-flows/orders/parent.json"
+	sharedChildPath  = "nifi/versioned-flows/shared/customer.json"
+	externalPath     = "nifi/versioned-flows/external/lookup.json"
 	initialHead      = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	advancedHead     = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	childSHA         = "cccccccccccccccccccccccccccccccccccccccc"

@@ -7,7 +7,7 @@ import (
 )
 
 func TestBatchFlowResultJSON(t *testing.T) {
-	const path = "nifi/versioned-flow/orders/parent.json"
+	const path = "nifi/versioned-flows/orders/parent.json"
 	const sha = "1a2e8e44e7d89e159c0924d4136a0d2330f673ba"
 	tests := []struct {
 		name   string
@@ -17,32 +17,32 @@ func TestBatchFlowResultJSON(t *testing.T) {
 		{
 			name:   "committed",
 			result: BatchFlowResult{Path: path, Status: BatchFlowStatusCommitted, CommitSHA: sha},
-			want:   `{"path":"nifi/versioned-flow/orders/parent.json","status":"committed","commitSha":"1a2e8e44e7d89e159c0924d4136a0d2330f673ba"}`,
+			want:   `{"path":"nifi/versioned-flows/orders/parent.json","status":"committed","commitSha":"1a2e8e44e7d89e159c0924d4136a0d2330f673ba"}`,
 		},
 		{
 			name:   "unchanged",
 			result: BatchFlowResult{Path: path, Status: BatchFlowStatusUnchanged, CommitSHA: sha},
-			want:   `{"path":"nifi/versioned-flow/orders/parent.json","status":"unchanged","commitSha":"1a2e8e44e7d89e159c0924d4136a0d2330f673ba"}`,
+			want:   `{"path":"nifi/versioned-flows/orders/parent.json","status":"unchanged","commitSha":"1a2e8e44e7d89e159c0924d4136a0d2330f673ba"}`,
 		},
 		{
 			name: "failed",
 			result: BatchFlowResult{Path: path, Status: BatchFlowStatusFailed,
 				Error: &BatchFlowError{Code: "TARGET_PATH_CONFLICT", Message: "Destination is not a regular file."}},
-			want: `{"path":"nifi/versioned-flow/orders/parent.json","status":"failed",
+			want: `{"path":"nifi/versioned-flows/orders/parent.json","status":"failed",
 				"error":{"code":"TARGET_PATH_CONFLICT","message":"Destination is not a regular file."}}`,
 		},
 		{
 			name: "skipped",
 			result: BatchFlowResult{Path: path, Status: BatchFlowStatusSkipped,
 				Error: &BatchFlowError{Code: "DEPENDENCY_NOT_IMPORTED", Message: "Child flow was not imported."}},
-			want: `{"path":"nifi/versioned-flow/orders/parent.json","status":"skipped",
+			want: `{"path":"nifi/versioned-flows/orders/parent.json","status":"skipped",
 				"error":{"code":"DEPENDENCY_NOT_IMPORTED","message":"Child flow was not imported."}}`,
 		},
 		{
 			name: "unknown",
 			result: BatchFlowResult{Path: path, Status: BatchFlowStatusUnknown,
 				Error: &BatchFlowError{Code: "PROVIDER_ERROR", Message: "Write could not be confirmed."}},
-			want: `{"path":"nifi/versioned-flow/orders/parent.json","status":"unknown",
+			want: `{"path":"nifi/versioned-flows/orders/parent.json","status":"unknown",
 				"error":{"code":"PROVIDER_ERROR","message":"Write could not be confirmed."}}`,
 		},
 	}
@@ -54,8 +54,8 @@ func TestBatchFlowResultJSON(t *testing.T) {
 }
 
 func TestBatchImportResponseJSON(t *testing.T) {
-	const childPath = "nifi/versioned-flow/shared/child.json"
-	const parentPath = "nifi/versioned-flow/orders/parent.json"
+	const childPath = "nifi/versioned-flows/shared/child.json"
+	const parentPath = "nifi/versioned-flows/orders/parent.json"
 	const sha = "1a2e8e44e7d89e159c0924d4136a0d2330f673ba"
 	committed := BatchFlowResult{Path: childPath, Status: BatchFlowStatusCommitted, CommitSHA: sha}
 	failed := BatchFlowResult{Path: parentPath, Status: BatchFlowStatusFailed,
@@ -73,15 +73,15 @@ func TestBatchImportResponseJSON(t *testing.T) {
 		{
 			name: "succeeded", status: BatchStatusSucceeded, results: []BatchFlowResult{committed},
 			want: `{"provider":"gitlab","repository":"platform/data/nifi-flows","branchName":"nifi-dev","status":"succeeded",
-				"results":[{"path":"nifi/versioned-flow/shared/child.json","status":"committed",
+				"results":[{"path":"nifi/versioned-flows/shared/child.json","status":"committed",
 					"commitSha":"1a2e8e44e7d89e159c0924d4136a0d2330f673ba"}]}`,
 		},
 		{
 			name: "partially_succeeded", status: BatchStatusPartiallySucceeded, results: []BatchFlowResult{failed, committed},
 			want: `{"provider":"gitlab","repository":"platform/data/nifi-flows","branchName":"nifi-dev","status":"partially_succeeded",
-				"results":[{"path":"nifi/versioned-flow/orders/parent.json","status":"failed",
+				"results":[{"path":"nifi/versioned-flows/orders/parent.json","status":"failed",
 					"error":{"code":"TARGET_PATH_CONFLICT","message":"Destination is not a regular file."}},
-					{"path":"nifi/versioned-flow/shared/child.json","status":"committed",
+					{"path":"nifi/versioned-flows/shared/child.json","status":"committed",
 					"commitSha":"1a2e8e44e7d89e159c0924d4136a0d2330f673ba"}]}`,
 		},
 		{
@@ -89,7 +89,7 @@ func TestBatchImportResponseJSON(t *testing.T) {
 			code: "BATCH_IMPORT_FAILED", message: "No flow was imported.",
 			want: `{"provider":"gitlab","repository":"platform/data/nifi-flows","branchName":"nifi-dev","status":"failed",
 				"code":"BATCH_IMPORT_FAILED","message":"No flow was imported.",
-				"results":[{"path":"nifi/versioned-flow/orders/parent.json","status":"failed",
+				"results":[{"path":"nifi/versioned-flows/orders/parent.json","status":"failed",
 					"error":{"code":"TARGET_PATH_CONFLICT","message":"Destination is not a regular file."}}]}`,
 		},
 		{
@@ -97,9 +97,9 @@ func TestBatchImportResponseJSON(t *testing.T) {
 			code: "PROVIDER_ERROR", message: "Some writes could not be confirmed.",
 			want: `{"provider":"gitlab","repository":"platform/data/nifi-flows","branchName":"nifi-dev","status":"unknown",
 				"code":"PROVIDER_ERROR","message":"Some writes could not be confirmed.",
-				"results":[{"path":"nifi/versioned-flow/orders/parent.json","status":"unknown",
+				"results":[{"path":"nifi/versioned-flows/orders/parent.json","status":"unknown",
 					"error":{"code":"PROVIDER_ERROR","message":"Write could not be confirmed."}},
-					{"path":"nifi/versioned-flow/shared/child.json","status":"committed",
+					{"path":"nifi/versioned-flows/shared/child.json","status":"committed",
 					"commitSha":"1a2e8e44e7d89e159c0924d4136a0d2330f673ba"}]}`,
 		},
 	}

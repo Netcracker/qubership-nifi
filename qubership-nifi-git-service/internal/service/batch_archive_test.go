@@ -45,10 +45,10 @@ func TestReadBatchArchiveSelectsFlows(t *testing.T) {
 				{name: "shared/child.json", content: `{"flowContents":{}}`},
 			},
 			want: []flowInfo{
-				{"orders/parent.json", "nifi/versioned-flow/orders/parent.json", []string{
-					"nifi/versioned-flow/shared/child.json", "nifi/versioned-flow/other/external.json",
+				{"orders/parent.json", "nifi/versioned-flows/orders/parent.json", []string{
+					"nifi/versioned-flows/shared/child.json", "nifi/versioned-flows/other/external.json",
 				}},
-				{"shared/child.json", "nifi/versioned-flow/shared/child.json", nil},
+				{"shared/child.json", "nifi/versioned-flows/shared/child.json", nil},
 			},
 		},
 		{
@@ -62,10 +62,10 @@ func TestReadBatchArchiveSelectsFlows(t *testing.T) {
 				{name: "nifi/versioned-flows/shared/child.json", content: `{"flowContents":{}}`},
 			},
 			want: []flowInfo{
-				{"nifi/versioned-flows/orders/parent.json", "nifi/versioned-flow/orders/parent.json", []string{
-					"nifi/versioned-flow/shared/child.json", "nifi/versioned-flow/other/external.json",
+				{"nifi/versioned-flows/orders/parent.json", "nifi/versioned-flows/orders/parent.json", []string{
+					"nifi/versioned-flows/shared/child.json", "nifi/versioned-flows/other/external.json",
 				}},
-				{"nifi/versioned-flows/shared/child.json", "nifi/versioned-flow/shared/child.json", nil},
+				{"nifi/versioned-flows/shared/child.json", "nifi/versioned-flows/shared/child.json", nil},
 			},
 		},
 	}
@@ -205,7 +205,7 @@ func TestReadBatchArchiveAcceptsStoredAndDeflatedDirectories(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			archive := makeDirectoryArchive(t, tt.entry)
 			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive))
-			const wantPath = "nifi/versioned-flow/bucket/flow.json"
+			const wantPath = "nifi/versioned-flows/bucket/flow.json"
 			if err != nil || len(flows) != 1 || flows[0].path != wantPath {
 				t.Errorf("readBatchArchive() = %v, %v; want one flow at %q, nil", flows, err, wantPath)
 			}

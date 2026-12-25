@@ -119,3 +119,28 @@ func TestValidSourceBranch(t *testing.T) {
 		})
 	}
 }
+
+func TestValidFlowName(t *testing.T) {
+	tests := []struct {
+		name string
+		flow string
+		want bool
+	}{
+		{"plain name", "orders", true},
+		{"dotted name", "orders.v2", true},
+		{"uppercase extension-like text", "orders.JSON.to.csv", true},
+		{"JSON prefix", ".json-orders", false},
+		{"embedded JSON substring", "orders.json.to.csv", false},
+		{"JSON suffix", "orders.json", false},
+		{"repeated JSON substring", "orders.json.to.json.csv", false},
+		{"empty name", "", false},
+		{"multiple path segments", "orders/v2", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ValidFlowName(tt.flow); got != tt.want {
+				t.Errorf("ValidFlowName(%q) = %t, want %t", tt.flow, got, tt.want)
+			}
+		})
+	}
+}

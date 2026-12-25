@@ -4,7 +4,31 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
 )
+
+func TestFlowMatchesRejectsAddedContent(t *testing.T) {
+	const stored = `{"flowContents":{"processors":[{"name":"first","properties":{"Log Level":"info"}}]}}`
+	tests := []struct {
+		name    string
+		desired string
+	}{
+		{"appended processor", `{"flowContents":{"processors":[{"name":"first","properties":{"Log Level":"info"}},{"name":"second"}]}}`},
+		{"added property", `{"flowContents":{"processors":[{"name":"first","properties":{"Log Level":"info","Batch Size":"10"}}]}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			desired, err := entity.DecodeFlow([]byte(tt.desired))
+			if err != nil {
+				t.Fatalf("DecodeFlow(%s) = %v, want valid flow JSON", tt.desired, err)
+			}
+			if got := flowMatches([]byte(stored), desired, "nifi/versioned-flows/orders/parent.json"); got {
+				t.Errorf("flowMatches(%s, %s) = %t, want false", stored, tt.desired, got)
+			}
+		})
+	}
+}
 
 func TestJSONNumberEquality(t *testing.T) {
 	tests := []struct {

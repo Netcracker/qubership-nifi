@@ -324,8 +324,8 @@ func TestBatchImportResponses(t *testing.T) {
 
 func TestBatchImportsDependencyChainAndReusesVersions(t *testing.T) {
 	const (
-		leafPath       = "nifi/versioned-flow/shared/leaf.json"
-		middlePath     = "nifi/versioned-flow/shared/middle.json"
+		leafPath       = "nifi/versioned-flows/shared/leaf.json"
+		middlePath     = "nifi/versioned-flows/shared/middle.json"
 		leaf           = `{"flowContents":{"name":"leaf"}}`
 		middle         = `{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"leaf","branch":"old","version":"old-version"}}`
 		parent         = `{"children":[{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"middle"}},{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"leaf"}}]}`
@@ -398,7 +398,7 @@ func TestBatchImportsDependencyChainAndReusesVersions(t *testing.T) {
 }
 
 func TestBatchChildFailureSkipsParentAndImportsIndependentFlow(t *testing.T) {
-	const childPath = "nifi/versioned-flow/shared/child.json"
+	const childPath = "nifi/versioned-flows/shared/child.json"
 	archive := controllerZIP(t,
 		controllerZIPEntry{"flows/orders/parent.json", []byte(`{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"child"}}`)},
 		controllerZIPEntry{"flows/shared/child.json", []byte(`{}`)},
@@ -407,7 +407,7 @@ func TestBatchChildFailureSkipsParentAndImportsIndependentFlow(t *testing.T) {
 	body, contentType := batchMultipart(t, batchParts(archive)...)
 	for _, f := range importFixtures {
 		t.Run(f.provider, func(t *testing.T) {
-			const independentPath = "nifi/versioned-flow/standalone/independent.json"
+			const independentPath = "nifi/versioned-flows/standalone/independent.json"
 			write := f.writeExpected(`{"snapshotMetadata":{"flowIdentifier":"independent"}}`, "Import NiFi flow "+independentPath, false, 201)
 			write.writePath = independentPath
 			if f.provider == "github" {
@@ -432,8 +432,8 @@ func TestBatchChildFailureSkipsParentAndImportsIndependentFlow(t *testing.T) {
 
 func TestBatchStopsGitRequestsAfterRateLimitedWrite(t *testing.T) {
 	const (
-		childPath        = "nifi/versioned-flow/shared/child.json"
-		lastPath         = "nifi/versioned-flow/standalone/last.json"
+		childPath        = "nifi/versioned-flows/shared/child.json"
+		lastPath         = "nifi/versioned-flows/standalone/last.json"
 		rateLimitMessage = "The Git provider rate limit was exceeded. Retry after the limit resets."
 	)
 	archive := controllerZIP(t,
