@@ -5,8 +5,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
-	"math"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -21,16 +21,15 @@ import (
 )
 
 const (
-	batchImportRoute       = "/api/v1/flow/batchImport"
-	batchMultipartOverhead = 64 << 10
-	batchReadTimeout       = 2 * time.Minute
-	batchImportTimeout     = 15 * time.Minute
+	batchImportRoute   = "/api/v1/flow/batchImport"
+	batchReadTimeout   = 2 * time.Minute
+	batchImportTimeout = 15 * time.Minute
 )
 
 // RegisterBatchRoutes registers the authenticated batch import endpoint and its request-body limit.
 func RegisterBatchRoutes(app *fiber.App, flows service.Flows, serviceToken, archiveRoot string, maxArchiveSize int) error {
-	if maxArchiveSize <= 0 || maxArchiveSize > math.MaxInt-batchMultipartOverhead {
-		return errors.New("BATCH_ARCHIVE_SIZE must be positive and leave room for multipart overhead")
+	if maxArchiveSize <= 0 || maxArchiveSize > entity.MaxBatchArchiveSize {
+		return fmt.Errorf("BATCH_ARCHIVE_SIZE must be between 1 and %d bytes", entity.MaxBatchArchiveSize)
 	}
 	server := app.Server()
 	server.DisablePreParseMultipartForm = true
@@ -82,7 +81,7 @@ func RegisterBatchRoutes(app *fiber.App, flows service.Flows, serviceToken, arch
 						})
 						batchRequests.Store(header, marker)
 					}
-					requestConfig.MaxRequestBodySize = maxArchiveSize + batchMultipartOverhead
+					requestConfig.MaxRequestBodySize = maxArchiveSize + entity.BatchMultipartOverhead
 					requestConfig.ReadTimeout = batchReadTimeout
 				}
 			}
@@ -135,7 +134,8 @@ func readBatchRequest(c *fiber.Ctx, maxArchiveSize int) (entity.BatchImportReque
 	if len(c.Request().URI().QueryString()) != 0 {
 		return entity.BatchImportRequest{}, invalidBatchRequest("Send namespace and archive as multipart form fields.")
 	}
-	if encoding := strings.TrimSpace(c.Get(fiber.HeaderContentEncoding)); encoding != "" && !strings.EqualFold(encoding, "identity") {
+	encodings := c.Request().Header.PeekAll(fiber.HeaderContentEncoding)
+	if len(encodings) > 1 || (len(encodings) == 1 && !strings.EqualFold(strings.TrimSpace(string(encodings[0])), "identity")) {
 		return entity.BatchImportRequest{}, invalidBatchRequest("The multipart request must use identity Content-Encoding.")
 	}
 	mediaType, params, err := mime.ParseMediaType(c.Get(fiber.HeaderContentType))
@@ -143,7 +143,7 @@ func readBatchRequest(c *fiber.Ctx, maxArchiveSize int) (entity.BatchImportReque
 		return entity.BatchImportRequest{}, invalidBatchRequest("Set Content-Type to multipart/form-data with a boundary.")
 	}
 	body := c.BodyRaw()
-	if len(body) > maxArchiveSize+batchMultipartOverhead {
+	if len(body) > maxArchiveSize+entity.BatchMultipartOverhead {
 		return entity.BatchImportRequest{}, batchRequestLimitError(maxArchiveSize)
 	}
 	reader := multipart.NewReader(bytes.NewReader(body), params["boundary"])
@@ -157,7 +157,7 @@ func readBatchRequest(c *fiber.Ctx, maxArchiveSize int) (entity.BatchImportReque
 		if err != nil {
 			return entity.BatchImportRequest{}, invalidBatchRequest("The multipart request is malformed.")
 		}
-		if len(part.Header.Values("Content-Disposition")) != 1 || part.Header.Get("Content-Transfer-Encoding") != "" {
+		if len(part.Header.Values("Content-Disposition")) != 1 || len(part.Header.Values("Content-Transfer-Encoding")) != 0 {
 			return entity.BatchImportRequest{}, invalidBatchRequest("The multipart part has invalid headers.")
 		}
 		disposition, fields, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))

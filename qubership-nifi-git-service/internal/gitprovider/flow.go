@@ -84,17 +84,17 @@ func parentDirectory(path string) string {
 	return path[:i]
 }
 
-func (api GitHub) getContent(ctx context.Context, base, ref, path string) (githubContent, error) {
+func (api GitHub) getContent(ctx context.Context, base, ref, path string, responseLimit int) (githubContent, error) {
 	query := url.Values{"ref": {ref}}
 	var content githubContent
 	_, err := api.requestWithAccept(ctx, readFile, http.MethodGet,
-		base+"/contents/"+escapedFilePath(path)+"?"+query.Encode(), nil, &content, githubObjectMediaType)
+		base+"/contents/"+escapedFilePath(path)+"?"+query.Encode(), nil, &content, githubObjectMediaType, responseLimit)
 	return content, err
 }
 
 func (api GitHub) fileContent(ctx context.Context, repository, ref, path string) (githubContent, error) {
 	base := githubRepository(repository)
-	file, err := api.getContent(ctx, base, ref, path)
+	file, err := api.getContent(ctx, base, ref, path, 0)
 	if err != nil && !errors.Is(err, entity.ErrGitNotFound) {
 		return githubContent{}, err
 	}
@@ -128,7 +128,7 @@ func (api GitHub) fileContent(ctx context.Context, repository, ref, path string)
 }
 
 func (api GitHub) githubEntrySHA(ctx context.Context, base, ref, path string) (string, error) {
-	directory, err := api.getContent(ctx, base, ref, parentDirectory(path))
+	directory, err := api.getContent(ctx, base, ref, parentDirectory(path), maxGitResponseSize)
 	if err == nil {
 		if directory.Entries == nil {
 			if directory.Type != "" && directory.Type != "dir" {
@@ -236,7 +236,7 @@ func (api GitHub) readBlob(ctx context.Context, base, sha string) (entity.GitFil
 		Encoding string
 		Content  string
 	}
-	if err := api.request(ctx, readFile, http.MethodGet, base+"/git/blobs/"+sha, nil, &blob); err != nil {
+	if _, err := api.requestWithAccept(ctx, readFile, http.MethodGet, base+"/git/blobs/"+sha, nil, &blob, "application/json", 0); err != nil {
 		return entity.GitFile{}, missingGitObject(err)
 	}
 	if blob.SHA != sha {
@@ -318,7 +318,7 @@ func (api GitLab) ReadFile(ctx context.Context, repository, ref, path string) (e
 		Encoding     string
 		Content      string
 	}
-	err := api.request(ctx, readFile, http.MethodGet, gitlabFilePath(base, ref, path), nil, &file)
+	_, err := api.requestWithAccept(ctx, readFile, http.MethodGet, gitlabFilePath(base, ref, path), nil, &file, "application/json", 0)
 	if err == nil && (file.FilePath != path || file.CommitID != ref || !entity.ValidGitSHA(file.BlobID) || !entity.ValidGitSHA(file.LastCommitID)) {
 		return entity.GitFile{}, entity.ErrGitProvider
 	}

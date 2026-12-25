@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -95,7 +96,10 @@ func TestImportBatchFailsWhenAllFlowsFailOrAreSkipped(t *testing.T) {
 }
 
 func TestImportBatchSkipsFlowWithMissingExternalChild(t *testing.T) {
-	archive := makeBatchZIP(t, batchZIPEntry{name: "orders/parent.json", content: parentWithChild})
+	archive := makeBatchZIP(t, batchZIPEntry{name: "orders/parent.json", content: `{"children":[
+		{"versionedFlowCoordinates":{"bucketId":"external","flowId":"lookup"}},
+		{"versionedFlowCoordinates":{"bucketId":"shared","flowId":"customer","branch":"old","version":"old","storageLocation":"source"}}
+	]}`})
 	tests := []struct {
 		name    string
 		steps   []sharedImportStep
@@ -116,10 +120,18 @@ func TestImportBatchSkipsFlowWithMissingExternalChild(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			steps := append([]sharedImportStep{{call: "check repository"}, {call: "branch " + sharedBranch, sha: initialHead}}, tt.steps...)
+			steps := append([]sharedImportStep{
+				{call: "check repository"}, {call: "branch " + sharedBranch, sha: initialHead},
+				{call: "metadata " + initialHead + " " + externalPath},
+				{call: "version " + initialHead + " " + externalPath, sha: externalSHA},
+			}, tt.steps...)
 			got, err := runTestBatch(t, newSharedImportGit(t, steps), archive)
+			failure := batchTestFailure(sharedParentPath, entity.BatchFlowStatusSkipped, tt.code, tt.message)
+			failure.Error.ChildReference = map[string]any{
+				"bucketId": "shared", "flowId": "customer", "branch": "old", "version": "old", "storageLocation": "source",
+			}
 			want := batchTestResponse(entity.BatchStatusFailed, "BATCH_IMPORT_FAILED", "No flow was successfully imported.", []entity.BatchFlowResult{
-				batchTestFailure(sharedParentPath, entity.BatchFlowStatusSkipped, tt.code, tt.message),
+				failure,
 			})
 			assertBatchResponse(t, got, err, want)
 		})
@@ -370,7 +382,7 @@ func TestImportBatchReturnsTargetLookupErrorBeforeProcessing(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := runTestBatch(t, newSharedImportGit(t, tt.steps), archive)
 			if !errors.Is(err, tt.cause) || !reflect.DeepEqual(got, entity.BatchImportResponse{}) {
-				t.Errorf("ImportBatch() = %+v, %v; want empty response and %v", got, err, tt.cause)
+				t.Errorf("ImportBatch() = %s, %v; want empty response and %v", batchResponseJSON(t, got), err, tt.cause)
 			}
 		})
 	}
@@ -404,6 +416,15 @@ func batchTestFailure(path string, status entity.BatchFlowStatus, code, message 
 func assertBatchResponse(t *testing.T, got entity.BatchImportResponse, err error, want entity.BatchImportResponse) {
 	t.Helper()
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Errorf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
+}
+
+func batchResponseJSON(t *testing.T, response entity.BatchImportResponse) string {
+	t.Helper()
+	data, err := json.Marshal(response)
+	if err != nil {
+		t.Fatalf("marshal batch response: %v", err)
+	}
+	return string(data)
 }

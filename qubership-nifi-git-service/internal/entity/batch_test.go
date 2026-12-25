@@ -39,6 +39,15 @@ func TestBatchFlowResultJSON(t *testing.T) {
 				"error":{"code":"DEPENDENCY_NOT_IMPORTED","message":"Child flow was not imported."}}`,
 		},
 		{
+			name: "skipped with missing external child",
+			result: BatchFlowResult{Path: path, Status: BatchFlowStatusSkipped,
+				Error: &BatchFlowError{Code: "CHILD_FLOW_NOT_FOUND", Message: "Could not find the referenced child flow.",
+					ChildReference: map[string]any{"bucketId": "shared", "flowId": "child"}}},
+			want: `{"path":"nifi/versioned-flows/orders/parent.json","status":"skipped",
+				"error":{"code":"CHILD_FLOW_NOT_FOUND","message":"Could not find the referenced child flow.",
+				"childReference":{"bucketId":"shared","flowId":"child"}}}`,
+		},
+		{
 			name: "unknown",
 			result: BatchFlowResult{Path: path, Status: BatchFlowStatusUnknown,
 				Error: &BatchFlowError{Code: "PROVIDER_ERROR", Message: "Write could not be confirmed."}},

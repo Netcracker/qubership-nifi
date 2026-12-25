@@ -88,12 +88,12 @@ func batchParts(archive []byte) []batchPart {
 
 func batchApp(t *testing.T, f importFixture, steps []importStep, max int) *fiber.App {
 	t.Helper()
-	git, batchGit := f.git(t, steps)
+	git := f.git(t, steps)
 	app := fiber.New(fiber.Config{BodyLimit: entity.MaxFlowSize, DisableStartupMessage: true, ErrorHandler: NewAPIErrorHandler(max), ReadTimeout: 40 * time.Second, WriteTimeout: 40 * time.Second})
 	flows := service.NewFlows(f.provider, f.repository, git)
 	RegisterFlowRoutes(app, flows, "service-token")
 	RegisterBranchRoutes(app, service.NewBranches(f.provider, f.repository, git), "service-token")
-	if err := RegisterBatchRoutes(app, service.NewFlows(f.provider, f.repository, batchGit), "service-token", testArchiveRoot, max); err != nil {
+	if err := RegisterBatchRoutes(app, flows, "service-token", testArchiveRoot, max); err != nil {
 		t.Fatal(err)
 	}
 	return app
@@ -147,6 +147,7 @@ func TestBatchMultipartValidation(t *testing.T) {
 		{name: "duplicate namespace", parts: []batchPart{valid[0], valid[0], valid[1]}},
 		{name: "duplicate archive", parts: []batchPart{valid[0], valid[1], valid[1]}},
 		{name: "invalid namespace", parts: []batchPart{{name: "namespace", data: []byte("../dev")}, valid[1]}},
+		{name: "namespace exceeds 63 bytes", parts: []batchPart{{name: "namespace", data: []byte(strings.Repeat("a", 64))}, valid[1]}},
 		{name: "namespace file", parts: []batchPart{{name: "namespace", filename: "ns", data: []byte("dev")}, valid[1]}},
 		{name: "archive field", parts: []batchPart{valid[0], {name: "archive", contentType: "application/zip", data: archive}}},
 		{name: "wrong archive type", parts: []batchPart{valid[0], {name: "archive", filename: "flows.zip", contentType: "text/plain", data: archive}}},
@@ -176,6 +177,89 @@ func TestBatchMultipartValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestBatchRejectsInvalidMultipartHeaders(t *testing.T) {
+	archive := controllerZIP(t, controllerZIPEntry{"flows/orders/parent.json", []byte("{}")})
+	body, contentType := batchMultipart(t, batchParts(archive)...)
+	disposition := "Content-Disposition: " + mime.FormatMediaType("form-data", map[string]string{"name": "archive", "filename": "flows.zip"}) + "\r\n"
+	const archiveType = "Content-Type: application/zip\r\n"
+	const invalidHeaders = "The multipart part has invalid headers."
+	const invalidArchiveType = "Set the archive part Content-Type to application/zip."
+	const invalidRequestEncoding = "The multipart request must use identity Content-Encoding."
+	for _, tt := range []struct {
+		name, before, after, message string
+		contentEncodings             []string
+	}{
+		{name: "encoded request", contentEncodings: []string{"gzip"}, message: invalidRequestEncoding},
+		{name: "multiple request encodings", contentEncodings: []string{"identity", "gzip"}, message: invalidRequestEncoding},
+		{name: "empty request encoding", contentEncodings: []string{""}, message: invalidRequestEncoding},
+		{name: "duplicate content disposition", before: disposition, after: disposition + disposition, message: invalidHeaders},
+		{name: "content transfer encoding", before: archiveType, after: archiveType + "Content-Transfer-Encoding: base64\r\n", message: invalidHeaders},
+		{name: "empty content transfer encoding", before: archiveType, after: archiveType + "Content-Transfer-Encoding:\r\n", message: invalidHeaders},
+		{name: "duplicate empty and nonempty content transfer encoding", before: archiveType, after: archiveType + "Content-Transfer-Encoding:\r\nContent-Transfer-Encoding: base64\r\n", message: invalidHeaders},
+		{name: "empty archive filename", before: disposition, after: "Content-Disposition: form-data; name=archive; filename=\"\"\r\n", message: "Specify exactly one archive file part."},
+		{name: "blank archive filename", before: disposition, after: "Content-Disposition: form-data; name=archive; filename=\" \"\r\n", message: "Specify exactly one archive file part."},
+		{name: "missing archive content type", before: archiveType, message: invalidArchiveType},
+		{name: "duplicate archive content type", before: archiveType, after: archiveType + archiveType, message: invalidArchiveType},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			requestBody := body
+			if tt.before != "" {
+				if count := bytes.Count(body, []byte(tt.before)); count != 1 {
+					t.Fatalf("multipart fixture contains %d copies of %q, want 1", count, tt.before)
+				}
+				requestBody = bytes.Replace(body, []byte(tt.before), []byte(tt.after), 1)
+			}
+			app := batchApp(t, importFixtures[1], nil, len(archive))
+			req := httptest.NewRequest(http.MethodPost, batchImportRoute, bytes.NewReader(requestBody))
+			req.Header.Set("Authorization", "Bearer service-token")
+			req.Header.Set("Content-Type", contentType)
+			for _, encoding := range tt.contentEncodings {
+				req.Header.Add("Content-Encoding", encoding)
+			}
+			response, err := app.Test(req, -1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = response.Body.Close() })
+			failure := assertBatchError(t, response, http.StatusBadRequest, "INVALID_REQUEST")
+			if failure.Message != tt.message {
+				t.Errorf("response message = %q, want %q", failure.Message, tt.message)
+			}
+		})
+	}
+}
+
+func TestBatchAcceptsIdentityContentEncoding(t *testing.T) {
+	f := importFixtures[1]
+	archive := controllerZIP(t, controllerZIPEntry{"flows/orders/parent.json", []byte("{}")})
+	body, contentType := batchMultipart(t, batchParts(archive)...)
+	steps := append(f.begin(), f.parent(importHead, "", "")...)
+	steps = append(steps, f.head(importHead), f.write("{}", false, http.StatusCreated), f.head(importNext))
+	app := batchApp(t, f, steps, len(archive))
+	req := httptest.NewRequest(http.MethodPost, batchImportRoute, bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer service-token")
+	req.Header.Set("Content-Type", contentType)
+	req.Header.Set("Content-Encoding", "identity")
+	response, err := app.Test(req, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = response.Body.Close() })
+	assertBatchResult(t, response, f, http.StatusOK, entity.BatchStatusSucceeded, "", entity.BatchFlowStatusCommitted)
+}
+
+func TestBatchAcceptsMaximumLengthNamespace(t *testing.T) {
+	f := importFixtures[1]
+	archive := controllerZIP(t, controllerZIPEntry{"flows/orders/parent.json", []byte("{}")})
+	parts := batchParts(archive)
+	namespace := strings.Repeat("a", 63)
+	parts[0].data = []byte(namespace)
+	body, contentType := batchMultipart(t, parts...)
+	steps := []importStep{f.repositoryStep(f.repository, http.StatusOK), f.branchStep(f.repository, "nifi-"+namespace, "", http.StatusNotFound)}
+	response := batchCall(t, batchApp(t, f, steps, len(archive)), batchImportRoute, "service-token", contentType, body)
+	assertBatchError(t, response, http.StatusNotFound, "TARGET_BRANCH_NOT_FOUND")
 }
 
 func TestBatchPreflightErrors(t *testing.T) {
@@ -233,18 +317,19 @@ func assertBatchResult(t *testing.T, response *http.Response, f importFixture, s
 	t.Helper()
 	var got entity.BatchImportResponse
 	if err := json.NewDecoder(response.Body).Decode(&got); err != nil || response.StatusCode != status || got.Status != overall || got.Code != code || got.Provider != f.provider || got.Repository != f.repository || got.BranchName != importTarget || len(got.Results) != len(results) {
-		t.Fatalf("response = %d, %+v, %v; want %d %s %s (%v)", response.StatusCode, got, err, status, overall, code, results)
+		t.Fatalf("response = HTTP %d, %s, %v; want HTTP %d, provider %q, repository %q, branch %q, status %q, code %q, flow statuses %v",
+			response.StatusCode, jsonText(got), err, status, f.provider, f.repository, importTarget, overall, code, results)
 	}
 	for i, result := range got.Results {
 		if result.Status != results[i] || result.Path == "" {
-			t.Errorf("result %d = %+v, want %s", i, result, results[i])
+			t.Errorf("flow result = %s, want status %q and a nonempty path", jsonText(result), results[i])
 		}
 		if result.Status == entity.BatchFlowStatusCommitted || result.Status == entity.BatchFlowStatusUnchanged {
 			if result.CommitSHA == "" || result.Error != nil {
-				t.Errorf("invalid successful result: %+v", result)
+				t.Errorf("successful flow result = %s, want a nonempty commitSha and no error", jsonText(result))
 			}
 		} else if result.CommitSHA != "" || result.Error == nil || result.Error.Code == "" {
-			t.Errorf("invalid failure result: %+v", result)
+			t.Errorf("failed flow result = %s, want a nonempty error code and no commitSha", jsonText(result))
 		}
 	}
 	return got
@@ -261,7 +346,7 @@ func TestBatchImportResponses(t *testing.T) {
 				steps = append(steps, f.head(importHead), f.write("{}", false, 201), f.head(importNext))
 				got := assertBatchResult(t, batchCall(t, batchApp(t, f, steps, len(archive)), batchImportRoute, "service-token", contentType, body), f, 200, entity.BatchStatusSucceeded, "", entity.BatchFlowStatusCommitted)
 				if got.Results[0].CommitSHA != importNext || got.Results[0].Path != importPath {
-					t.Errorf("unexpected result: %+v", got.Results[0])
+					t.Errorf("committed flow result = %s, want path %q and commitSha %q", jsonText(got.Results[0]), importPath, importNext)
 				}
 			})
 			t.Run("unchanged", func(t *testing.T) {
@@ -270,7 +355,7 @@ func TestBatchImportResponses(t *testing.T) {
 				steps = append(steps, f.head(importHead))
 				got := assertBatchResult(t, batchCall(t, batchApp(t, f, steps, len(archive)), batchImportRoute, "service-token", contentType, body), f, 200, entity.BatchStatusSucceeded, "", entity.BatchFlowStatusUnchanged)
 				if got.Results[0].CommitSHA != importHead || got.Results[0].Path != importPath {
-					t.Errorf("unexpected result: %+v", got.Results[0])
+					t.Errorf("unchanged flow result = %s, want path %q and commitSha %q", jsonText(got.Results[0]), importPath, importHead)
 				}
 			})
 			t.Run("failed", func(t *testing.T) {
@@ -382,7 +467,7 @@ func TestBatchImportsDependencyChainAndReusesVersions(t *testing.T) {
 				{Path: middlePath, Status: entity.BatchFlowStatusCommitted, CommitSHA: importChild},
 			}
 			if !reflect.DeepEqual(got.Results, want) {
-				t.Errorf("first import results = %+v, want %+v", got.Results, want)
+				t.Errorf("first import results = %s, want %s", jsonText(got.Results), jsonText(want))
 			}
 			got = assertBatchResult(t, batchCall(t, app, batchImportRoute, "service-token", contentType, body), f, 200, entity.BatchStatusSucceeded, "", entity.BatchFlowStatusUnchanged, entity.BatchFlowStatusUnchanged, entity.BatchFlowStatusUnchanged)
 			want = []entity.BatchFlowResult{
@@ -391,7 +476,7 @@ func TestBatchImportsDependencyChainAndReusesVersions(t *testing.T) {
 				{Path: middlePath, Status: entity.BatchFlowStatusUnchanged, CommitSHA: importChild},
 			}
 			if !reflect.DeepEqual(got.Results, want) {
-				t.Errorf("repeated import results = %+v, want %+v", got.Results, want)
+				t.Errorf("repeated import results = %s, want %s", jsonText(got.Results), jsonText(want))
 			}
 		})
 	}
@@ -424,7 +509,7 @@ func TestBatchChildFailureSkipsParentAndImportsIndependentFlow(t *testing.T) {
 				{Path: independentPath, Status: entity.BatchFlowStatusCommitted, CommitSHA: importNext},
 			}
 			if !reflect.DeepEqual(got.Results, want) {
-				t.Errorf("partial import results = %+v, want %+v", got.Results, want)
+				t.Errorf("partial import results = %s, want %s", jsonText(got.Results), jsonText(want))
 			}
 		})
 	}
@@ -463,7 +548,7 @@ func TestBatchStopsGitRequestsAfterRateLimitedWrite(t *testing.T) {
 				{Path: lastPath, Status: entity.BatchFlowStatusSkipped, Error: &entity.BatchFlowError{Code: "PROVIDER_ERROR", Message: rateLimitMessage}},
 			}
 			if !reflect.DeepEqual(got.Results, want) {
-				t.Errorf("rate-limited import results = %+v, want %+v", got.Results, want)
+				t.Errorf("rate-limited import results = %s, want %s", jsonText(got.Results), jsonText(want))
 			}
 		})
 	}
@@ -510,6 +595,7 @@ func rawBatchRequest(t *testing.T, address, path, headers string) *http.Response
 }
 
 func TestBatchHTTPBodyLimits(t *testing.T) {
+	const multipartOverhead = 64 << 10
 	f := importFixtures[1]
 	archive := controllerZIP(t, controllerZIPEntry{"flows/orders/parent.json", []byte("{}")}, controllerZIPEntry{"outside.txt", bytes.Repeat([]byte("x"), 11<<20)})
 	max := len(archive)
@@ -518,6 +604,7 @@ func TestBatchHTTPBodyLimits(t *testing.T) {
 	app := batchApp(t, f, steps, max)
 	address := listenBatch(t, app)
 	body, contentType := batchMultipart(t, batchParts(archive)...)
+	body = append(body, bytes.Repeat([]byte("x"), max+multipartOverhead-len(body))...)
 	req, err := http.NewRequest(http.MethodPost, "http://"+address+batchImportRoute, bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
@@ -533,13 +620,13 @@ func TestBatchHTTPBodyLimits(t *testing.T) {
 	_ = response.Body.Close()
 	client.CloseIdleConnections()
 	for _, header := range []string{
-		fmt.Sprintf("Content-Length: %d\r\n\r\n", max+batchMultipartOverhead+1),
-		fmt.Sprintf("Transfer-Encoding: chunked\r\n\r\n%x\r\n", max+batchMultipartOverhead+1),
+		fmt.Sprintf("Content-Length: %d\r\n\r\n", max+multipartOverhead+1),
+		fmt.Sprintf("Transfer-Encoding: chunked\r\n\r\n%x\r\n", max+multipartOverhead+1),
 	} {
 		response := rawBatchRequest(t, address, batchImportRoute, "Content-Type: "+contentType+"\r\n"+header)
 		failure := assertBatchError(t, response, 413, "ARCHIVE_LIMIT_EXCEEDED")
 		if failure.Max != max || failure.Limit != "archive_size" {
-			t.Errorf("invalid limit details: %+v", failure)
+			t.Errorf("limit error = %+v, want archive_size, max %d", failure, max)
 		}
 	}
 	response = rawBatchRequest(t, address, importURL, fmt.Sprintf("Content-Type: application/json\r\nContent-Length: %d\r\n\r\n", entity.MaxFlowSize+1))
@@ -560,15 +647,29 @@ func TestBatchRouteRequestConfig(t *testing.T) {
 		got := app.Server().HeaderReceived(&header)
 		var want fasthttp.RequestConfig
 		if path == batchImportRoute {
-			want = fasthttp.RequestConfig{ReadTimeout: batchReadTimeout, MaxRequestBodySize: (25 << 20) + batchMultipartOverhead}
+			want = fasthttp.RequestConfig{ReadTimeout: batchReadTimeout, MaxRequestBodySize: (25 << 20) + (64 << 10)}
 		}
 		if got != want {
 			t.Errorf("request config for %q = %+v, want %+v", path, got, want)
 		}
 	}
-	for _, max := range []int{0, math.MaxInt} {
+	const maxArchiveSize = math.MaxInt - (64 << 10)
+	for _, max := range []int{1, maxArchiveSize} {
+		app := fiber.New()
+		if err := RegisterBatchRoutes(app, service.Flows{}, "service-token", testArchiveRoot, max); err != nil {
+			t.Fatalf("RegisterBatchRoutes() with archive size %d = %v, want nil", max, err)
+		}
+		var header fasthttp.RequestHeader
+		header.SetMethod(http.MethodPost)
+		header.SetHost("localhost")
+		header.SetRequestURI(batchImportRoute)
+		if got := app.Server().HeaderReceived(&header).MaxRequestBodySize; got != max+(64<<10) {
+			t.Errorf("request body limit for archive size %d = %d, want %d", max, got, max+(64<<10))
+		}
+	}
+	for _, max := range []int{-1, 0, maxArchiveSize + 1, math.MaxInt} {
 		if err := RegisterBatchRoutes(fiber.New(), service.Flows{}, "service-token", testArchiveRoot, max); err == nil {
-			t.Errorf("invalid archive size %d accepted", max)
+			t.Errorf("RegisterBatchRoutes() with archive size %d = nil, want size validation error", max)
 		}
 	}
 }

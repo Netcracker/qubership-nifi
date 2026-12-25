@@ -52,7 +52,7 @@ func TestImportBatchCreatesUpdatesAndReusesFlowVersions(t *testing.T) {
 		},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Fatalf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 	if len(git.writes) != 3 {
 		t.Fatalf("Git writes = %d, want 3", len(git.writes))
@@ -91,7 +91,7 @@ func TestImportBatchCreatesUpdatesAndReusesFlowVersions(t *testing.T) {
 		{Path: sharedChildPath, Status: entity.BatchFlowStatusUnchanged, CommitSHA: childSHA},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("repeated ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Errorf("repeated ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 	if len(retryGit.writes) != 0 {
 		t.Errorf("Git writes after repeated import = %d, want 0", len(retryGit.writes))
@@ -126,7 +126,7 @@ func TestImportBatchUsesUnchangedChildVersionForNewParent(t *testing.T) {
 		},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Fatalf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 	if len(git.writes) != 1 || git.writes[0].path != sharedParentPath {
 		t.Fatalf("Git writes = %+v, want one parent write", git.writes)
@@ -153,7 +153,7 @@ func TestImportBatchResolvesChildOutsideArchive(t *testing.T) {
 		Results: []entity.BatchFlowResult{{Path: sharedParentPath, Status: entity.BatchFlowStatusCommitted, CommitSHA: parentSHA}},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Fatalf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 	if len(git.writes) != 1 || git.writes[0].path != sharedParentPath {
 		t.Fatalf("Git writes = %+v, want one parent write", git.writes)
@@ -185,7 +185,7 @@ func TestImportBatchRejectsInvalidRequestBeforeGitCalls(t *testing.T) {
 			git := newSharedImportGit(t, nil)
 			got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), tt.request, "/", tt.maxSize)
 			if !errors.Is(err, tt.cause) || !reflect.DeepEqual(got, entity.BatchImportResponse{}) {
-				t.Errorf("ImportBatch() = %+v, %v; want empty response and %v", got, err, tt.cause)
+				t.Errorf("ImportBatch() = %s, %v; want empty response and %v", batchResponseJSON(t, got), err, tt.cause)
 			}
 		})
 	}
@@ -222,7 +222,7 @@ func TestImportBatchRejectsRewrittenVerifiedTipBetweenFlows(t *testing.T) {
 		},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Errorf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 }
 
@@ -256,7 +256,7 @@ func TestImportBatchAcceptsAdvanceFromLatestVerifiedTip(t *testing.T) {
 		},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Errorf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 }
 

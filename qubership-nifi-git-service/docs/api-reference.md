@@ -1,6 +1,6 @@
 # Git service API reference
 
-Both endpoints use the repository and credentials from the [service configuration](../README.md#configuration).
+All endpoints use the repository and credentials from the [service configuration](../README.md#configuration).
 
 ## Create a namespace branch
 
@@ -145,3 +145,109 @@ Errors include `INVALID_REQUEST` (400), `INVALID_FLOW_FILE` (400),
 `CHILD_FLOW_VERSION_NOT_FOUND` (422), and `PROVIDER_ERROR` (502).
 The two child errors include the original coordinates in `childReference`.
 An invalid Git token returns 502 with `PROVIDER_AUTHENTICATION_FAILED`.
+
+## Import a batch of flow versions
+
+Use `POST /api/v1/flow/batchImport` to import multiple NiFi flows into an existing namespace branch.
+Send a `multipart/form-data` request with exactly one `namespace` text field and one `archive` file part with
+`Content-Type: application/zip` and a nonblank filename. Omit `Content-Encoding` or send a single `identity` value,
+and omit `Content-Transfer-Encoding` on both parts. Supply one `Content-Disposition` header per part and one
+`Content-Type` header for the archive part.
+
+```sh
+curl -X POST 'http://localhost:8080/api/v1/flow/batchImport' \
+  -H 'Authorization: Bearer <service-token>' \
+  -F 'namespace=orders-dev' \
+  -F 'archive=@flows.zip;type=application/zip'
+```
+
+The namespace follows the same rules as [branch creation](#create-a-namespace-branch).
+Each flow must be a complete JSON object stored at `<bucketId>/<flowId>.json` relative to `BATCH_ARCHIVE_ROOT`.
+For example, with the default root `nifi/versioned-flows`, the ZIP can contain these entries.
+
+```text
+nifi/versioned-flows/orders/parent.json
+nifi/versioned-flows/shared/child.json
+```
+
+Use `/` as the configured root if the bucket directories are at the top level of the ZIP.
+The uploaded ZIP must not exceed `BATCH_ARCHIVE_SIZE` (25 MiB by default). The complete multipart request must not
+exceed `BATCH_ARCHIVE_SIZE + 65536` bytes (64 KiB reserved for multipart overhead).
+Regular files outside the configured root are excluded from import. All entries must still have safe, unique paths
+and supported entry types.
+The ZIP and dependencies between archived flows are validated before any Git writes.
+Cyclic dependencies reject the batch.
+
+The service imports children before their parents, resolves references outside the archive on the target branch, and
+stores flows under `nifi/versioned-flows/<bucketId>/<flowId>.json`. Each changed flow gets its own Git commit.
+If a child cannot be imported, dependent flows are skipped. Independent flows may still be imported.
+
+### Batch results
+
+Check the response `status` and every entry in `results`. HTTP 200 can indicate complete or partial success.
+For example, a batch can return the following response when one external child is missing.
+
+```json
+{
+  "provider": "gitlab",
+  "repository": "platform/data/nifi-flows",
+  "branchName": "nifi-orders-dev",
+  "status": "partially_succeeded",
+  "results": [
+    {
+      "path": "nifi/versioned-flows/orders/parent.json",
+      "status": "skipped",
+      "error": {
+        "code": "CHILD_FLOW_NOT_FOUND",
+        "message": "Could not find the referenced child flow on the target branch. Check that the child was imported into this namespace.",
+        "childReference": {"bucketId": "shared", "flowId": "missing"}
+      }
+    },
+    {
+      "path": "nifi/versioned-flows/shared/child.json",
+      "status": "committed",
+      "commitSha": "2f6d2cc854d049fe950d6349edd8cadc43ca3ac2"
+    }
+  ]
+}
+```
+
+| Batch status | HTTP status | Meaning |
+| --- | --- | --- |
+| `succeeded` | 200 | All flows were committed or unchanged. |
+| `partially_succeeded` | 200 | Some flows succeeded and others failed or were skipped. |
+| `failed` | 422 | No flow was successfully imported (`BATCH_IMPORT_FAILED`). |
+| `unknown` | 502 | At least one Git write could not be confirmed (`PROVIDER_ERROR`). |
+
+If the target branch changes incompatibly during import, the service returns HTTP 409 with
+`TARGET_BRANCH_CHANGED`, unless a Git write outcome is unknown (502).
+The results identify each flow by its repository-relative `path` and are sorted by path.
+
+| Flow status | Meaning |
+| --- | --- |
+| `committed` | A Git commit was created and confirmed. |
+| `unchanged` | The matching stored flow was confirmed. |
+| `failed` | The flow could not be imported. |
+| `skipped` | The flow could not proceed, for example because a required child was missing. |
+| `unknown` | A Git write could not be confirmed. |
+
+Successful flow results contain `commitSha`. Other results contain an `error` with `code` and `message`.
+For `DEPENDENCY_NOT_IMPORTED`, the error message identifies the required child's repository-relative path.
+For `CHILD_FLOW_NOT_FOUND` and `CHILD_FLOW_VERSION_NOT_FOUND`, `error.childReference` contains the failing child
+coordinates, including `bucketId` and `flowId`. Import the missing child into the target namespace or verify its
+version, then retry.
+
+### Request errors
+
+Errors before flow processing return a JSON object with `code` and `message`. Invalid archive entries may include
+`entryPath`, and archive size errors include `limit` and `max`.
+
+| HTTP status | Error code | Meaning |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST`, `INVALID_ARCHIVE`, `INVALID_FLOW_FILE` | Correct the multipart request, ZIP layout, or flow JSON. |
+| 401 | `UNAUTHENTICATED` | Provide the service token. |
+| 403 | `IMPORT_FORBIDDEN` | Check Git permissions and repository rules. |
+| 404 | `REPOSITORY_NOT_FOUND`, `TARGET_BRANCH_NOT_FOUND` | Check the configured repository and namespace branch. |
+| 413 | `ARCHIVE_LIMIT_EXCEEDED` | Reduce the uploaded ZIP size or multipart overhead to fit both size limits. |
+| 422 | `INVALID_FLOW_DEPENDENCIES` | Remove cyclic dependencies from the archive. |
+| 502 | `PROVIDER_AUTHENTICATION_FAILED`, `PROVIDER_ERROR` | Check Git credentials or provider availability. |

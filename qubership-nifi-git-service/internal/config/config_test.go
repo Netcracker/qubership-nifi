@@ -1,7 +1,10 @@
 package config
 
 import (
+	"fmt"
+	"math"
 	"os"
+	"strconv"
 	"testing"
 )
 
@@ -19,7 +22,7 @@ func TestLoad(t *testing.T) {
 			name:        "github with custom listen address and batch archive settings",
 			apiURL:      "https://github.example.com/api/v3///",
 			listenAddr:  ":9090",
-			archiveRoot: "nifi/versioned-flows",
+			archiveRoot: "custom/flows",
 			archiveSize: "52428800",
 			want: Settings{
 				Provider:         "github",
@@ -28,7 +31,7 @@ func TestLoad(t *testing.T) {
 				GitToken:         "github-git-token",
 				ServiceToken:     "github-service-token",
 				ListenAddr:       ":9090",
-				BatchArchiveRoot: "nifi/versioned-flows",
+				BatchArchiveRoot: "custom/flows",
 				BatchArchiveSize: 52428800,
 			},
 		},
@@ -42,7 +45,7 @@ func TestLoad(t *testing.T) {
 				GitToken:         "gitlab-git-token",
 				ServiceToken:     "gitlab-service-token",
 				ListenAddr:       ":8080",
-				BatchArchiveRoot: "/",
+				BatchArchiveRoot: "nifi/versioned-flows",
 				BatchArchiveSize: 26214400,
 			},
 		},
@@ -60,6 +63,21 @@ func TestLoad(t *testing.T) {
 				ListenAddr:       ":8080",
 				BatchArchiveRoot: "/",
 				BatchArchiveSize: 1,
+			},
+		},
+		{
+			name:        "largest archive size leaving room for multipart overhead",
+			apiURL:      "https://gitlab.example.com/api/v4",
+			archiveSize: strconv.Itoa(math.MaxInt - (64 << 10)),
+			want: Settings{
+				Provider:         "gitlab",
+				APIURL:           "https://gitlab.example.com/api/v4",
+				Repository:       "platform/data/nifi-flows",
+				GitToken:         "gitlab-git-token",
+				ServiceToken:     "gitlab-service-token",
+				ListenAddr:       ":8080",
+				BatchArchiveRoot: "nifi/versioned-flows",
+				BatchArchiveSize: math.MaxInt - (64 << 10),
 			},
 		},
 	}
@@ -106,7 +124,7 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 	const repositoryError = "GIT_REPOSITORY must be a full repository path"
 	const tokenError = "GIT_TOKEN and SERVICE_TOKEN are required"
 	const rootError = "BATCH_ARCHIVE_ROOT must be / or a safe relative ZIP directory"
-	const sizeError = "BATCH_ARCHIVE_SIZE must be a positive integer"
+	sizeError := fmt.Sprintf("BATCH_ARCHIVE_SIZE must be between 1 and %d bytes", math.MaxInt-(64<<10))
 
 	tests := []struct {
 		name      string
@@ -149,6 +167,7 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 		{"fractional archive size", "BATCH_ARCHIVE_SIZE", "1.5", sizeError},
 		{"archive size with units", "BATCH_ARCHIVE_SIZE", "1MiB", sizeError},
 		{"archive size overflow", "BATCH_ARCHIVE_SIZE", "999999999999999999999", sizeError},
+		{"archive size exceeds multipart-safe maximum", "BATCH_ARCHIVE_SIZE", strconv.Itoa(math.MaxInt - (64 << 10) + 1), sizeError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

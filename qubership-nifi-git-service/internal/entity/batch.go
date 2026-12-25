@@ -2,8 +2,15 @@ package entity
 
 import (
 	"errors"
+	"math"
 	"strings"
 )
+
+// BatchMultipartOverhead is the number of bytes reserved for multipart data beyond the ZIP archive.
+const BatchMultipartOverhead = 64 << 10
+
+// MaxBatchArchiveSize is the largest ZIP size that leaves room for multipart overhead in an int.
+const MaxBatchArchiveSize = math.MaxInt - BatchMultipartOverhead
 
 // BatchImportRequest holds a ZIP archive and the namespace that determines its target branch.
 type BatchImportRequest struct {
@@ -54,8 +61,9 @@ type BatchFlowResult struct {
 
 // BatchFlowError describes why an individual flow could not be imported or confirmed.
 type BatchFlowError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Code           string         `json:"code"`
+	Message        string         `json:"message"`
+	ChildReference map[string]any `json:"childReference,omitempty"`
 }
 
 var (

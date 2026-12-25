@@ -3,6 +3,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"strconv"
@@ -50,7 +51,7 @@ func Load() (Settings, error) {
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = ":8080"
 	}
-	cfg.BatchArchiveRoot = "/"
+	cfg.BatchArchiveRoot = "nifi/versioned-flows"
 	if root, present := os.LookupEnv("BATCH_ARCHIVE_ROOT"); present {
 		cfg.BatchArchiveRoot = root
 	}
@@ -60,8 +61,8 @@ func Load() (Settings, error) {
 	cfg.BatchArchiveSize = 25 << 20
 	if size, present := os.LookupEnv("BATCH_ARCHIVE_SIZE"); present {
 		cfg.BatchArchiveSize, err = strconv.Atoi(size)
-		if err != nil || cfg.BatchArchiveSize <= 0 {
-			return Settings{}, errors.New("BATCH_ARCHIVE_SIZE must be a positive integer")
+		if err != nil || cfg.BatchArchiveSize <= 0 || cfg.BatchArchiveSize > entity.MaxBatchArchiveSize {
+			return Settings{}, fmt.Errorf("BATCH_ARCHIVE_SIZE must be between 1 and %d bytes", entity.MaxBatchArchiveSize)
 		}
 	}
 	return cfg, nil

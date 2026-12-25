@@ -15,7 +15,7 @@ import (
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
 )
 
-func TestBatchReusesLargeFlowAbovePreviousResponseLimit(t *testing.T) {
+func TestBatchAndSingleImportReadLargeStoredFlow(t *testing.T) {
 	const (
 		contentMiB   = 49
 		archiveLimit = 25 << 20
@@ -107,17 +107,26 @@ func TestBatchReusesLargeFlowAbovePreviousResponseLimit(t *testing.T) {
 			steps = append(steps, reads...)
 			steps = append(steps, f.parentVersion(importNext, importNext)...)
 			steps = append(steps, f.head(importNext))
+			const smallFlow = `{"flowContents":"small"}`
+			steps = append(steps, f.repositoryStep(f.repository, http.StatusOK), f.head(importNext))
+			steps = append(steps, reads...)
+			update := f.write(smallFlow, true, http.StatusOK)
+			update.previousBlob = blob
+			update.previousCommit = importNext
+			update.body = f.commitResponse(update.writeJSON, importChild, importNext)
+			steps = append(steps, f.head(importNext), update, f.head(importChild))
 			app := batchApp(t, f, steps, archiveLimit)
 			first := assertBatchResult(t, batchCall(t, app, batchImportRoute, "service-token", contentType, body), f, http.StatusOK, entity.BatchStatusSucceeded, "", entity.BatchFlowStatusCommitted)
 			wantFirst := entity.BatchFlowResult{Path: importPath, Status: entity.BatchFlowStatusCommitted, CommitSHA: importNext}
 			if first.Results[0] != wantFirst {
-				t.Errorf("first import result = %+v, want %+v", first.Results[0], wantFirst)
+				t.Errorf("first import result = %s, want %s", jsonText(first.Results[0]), jsonText(wantFirst))
 			}
 			repeated := assertBatchResult(t, batchCall(t, app, batchImportRoute, "service-token", contentType, body), f, http.StatusOK, entity.BatchStatusSucceeded, "", entity.BatchFlowStatusUnchanged)
 			wantRepeated := entity.BatchFlowResult{Path: importPath, Status: entity.BatchFlowStatusUnchanged, CommitSHA: importNext}
 			if repeated.Results[0] != wantRepeated {
-				t.Errorf("repeated import result = %+v, want %+v", repeated.Results[0], wantRepeated)
+				t.Errorf("repeated import result = %s, want %s", jsonText(repeated.Results[0]), jsonText(wantRepeated))
 			}
+			f.assertSuccess(t, performImport(t, app, smallFlow), importChild, true)
 		})
 	}
 }

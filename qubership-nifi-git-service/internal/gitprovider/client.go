@@ -21,16 +21,15 @@ const (
 	checkRepository = "checking the repository"
 	readBranch      = "reading the branch"
 	createBranch    = "creating the branch"
-	// Allow for base64 encoding and branch/SHA fields added to a 10 MiB single import.
+	// Limit Git JSON responses that do not contain stored flow content.
 	maxGitResponseSize = 64 << 20
 )
 
 type gitAPI struct {
-	provider          string
-	baseURL           string
-	token             string
-	client            *http.Client
-	unlimitedJSONBody bool
+	provider string
+	baseURL  string
+	token    string
+	client   *http.Client
 }
 
 func newAPI(provider, baseURL, token string) gitAPI {
@@ -53,11 +52,11 @@ func (api gitAPI) request(ctx context.Context, operation, method, path string, b
 }
 
 func (api gitAPI) requestWithHeaders(ctx context.Context, operation, method, path string, body any, result any) (http.Header, error) {
-	return api.requestWithAccept(ctx, operation, method, path, body, result, "application/json")
+	return api.requestWithAccept(ctx, operation, method, path, body, result, "application/json", maxGitResponseSize)
 }
 
-// requestWithAccept decodes successful JSON responses with the client's response-size limit, if enabled.
-func (api gitAPI) requestWithAccept(ctx context.Context, operation, method, path string, body any, result any, accept string) (http.Header, error) {
+// requestWithAccept decodes successful JSON responses, with a byte limit of zero allowing any response size.
+func (api gitAPI) requestWithAccept(ctx context.Context, operation, method, path string, body any, result any, accept string, responseLimit int) (http.Header, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, &entity.GitRequestNotSentError{Cause: err}
 	}
@@ -110,14 +109,14 @@ func (api gitAPI) requestWithAccept(ctx context.Context, operation, method, path
 		_, err = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
 	} else {
 		var reader io.Reader = response.Body
-		if !api.unlimitedJSONBody {
-			reader = io.LimitReader(reader, maxGitResponseSize+1)
+		if responseLimit > 0 {
+			reader = io.LimitReader(reader, int64(responseLimit)+1)
 		}
 		data, readErr := io.ReadAll(reader)
 		switch {
 		case readErr != nil:
 			err = readErr
-		case !api.unlimitedJSONBody && len(data) > maxGitResponseSize:
+		case responseLimit > 0 && len(data) > responseLimit:
 			err = entity.ErrGitProvider
 		default:
 			err = json.Unmarshal(data, result)

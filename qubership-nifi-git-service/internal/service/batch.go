@@ -129,6 +129,10 @@ func batchFailureStatus(err error) entity.BatchFlowStatus {
 
 func batchFailureResult(path string, status entity.BatchFlowStatus, err error) entity.BatchFlowResult {
 	_, detail := entity.DescribeImportError(err)
+	var childError *entity.ChildReferenceError
+	if errors.As(err, &childError) {
+		detail.ChildReference = childError.Reference
+	}
 	switch {
 	case errors.Is(err, context.Canceled):
 		detail.Message = "The import operation was canceled."

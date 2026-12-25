@@ -51,19 +51,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	var git, batchGit service.FlowGitProvider
+	var git service.FlowGitProvider
 	if cfg.Provider == "github" {
-		client := gitprovider.NewGitHub(cfg.APIURL, cfg.GitToken)
-		git, batchGit = client, client.WithoutResponseSizeLimit()
+		git = gitprovider.NewGitHub(cfg.APIURL, cfg.GitToken)
 	} else {
-		client := gitprovider.NewGitLab(cfg.APIURL, cfg.GitToken)
-		git, batchGit = client, client.WithoutResponseSizeLimit()
+		git = gitprovider.NewGitLab(cfg.APIURL, cfg.GitToken)
 	}
 	controller.RegisterBranchRoutes(app, service.NewBranches(cfg.Provider, cfg.Repository, git), cfg.ServiceToken)
 	flows := service.NewFlows(cfg.Provider, cfg.Repository, git)
 	controller.RegisterFlowRoutes(app, flows, cfg.ServiceToken)
-	batchFlows := service.NewFlows(cfg.Provider, cfg.Repository, batchGit)
-	if err := controller.RegisterBatchRoutes(app, batchFlows, cfg.ServiceToken, cfg.BatchArchiveRoot, cfg.BatchArchiveSize); err != nil {
+	if err := controller.RegisterBatchRoutes(app, flows, cfg.ServiceToken, cfg.BatchArchiveRoot, cfg.BatchArchiveSize); err != nil {
 		return err
 	}
 

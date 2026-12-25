@@ -228,9 +228,9 @@ func benchmarkBatchHTTP(b *testing.B, f importFixture, steps []importStep, want 
 	b.Cleanup(server.Close)
 	var git service.FlowGitProvider
 	if f.provider == "github" {
-		git = gitprovider.NewGitHub(server.URL, "git-token").WithoutResponseSizeLimit()
+		git = gitprovider.NewGitHub(server.URL, "git-token")
 	} else {
-		git = gitprovider.NewGitLab(server.URL, "git-token").WithoutResponseSizeLimit()
+		git = gitprovider.NewGitLab(server.URL, "git-token")
 	}
 	app := fiber.New(fiber.Config{BodyLimit: entity.MaxFlowSize, DisableStartupMessage: true, ErrorHandler: NewAPIErrorHandler(benchmarkBatchLimit), ReadTimeout: 40 * time.Second, WriteTimeout: 40 * time.Second})
 	if err := RegisterBatchRoutes(app, service.NewFlows(f.provider, f.repository, git), "service-token", testArchiveRoot, benchmarkBatchLimit); err != nil {
@@ -258,7 +258,7 @@ func benchmarkBatchHTTP(b *testing.B, f importFixture, steps []importStep, want 
 		closeErr := response.Body.Close()
 		b.StopTimer()
 		if err != nil || closeErr != nil || response.StatusCode != http.StatusOK || !reflect.DeepEqual(got, want) {
-			b.Fatalf("batch response = HTTP %d, status %q, %d results, decode %v, close %v; want HTTP 200, succeeded, %d matching results", response.StatusCode, got.Status, len(got.Results), err, closeErr, len(want.Results))
+			b.Fatalf("batch response = HTTP %d, %s, decode %v, close %v; want HTTP 200, %s", response.StatusCode, jsonText(got), err, closeErr, jsonText(want))
 		}
 		if int(calls.Load()) != len(steps) || int(writes.Load()) != expectedWrites {
 			b.Fatalf("Git calls = %d, writes = %d; want %d calls, %d writes", calls.Load(), writes.Load(), len(steps), expectedWrites)

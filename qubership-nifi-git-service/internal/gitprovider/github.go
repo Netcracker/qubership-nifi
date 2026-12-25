@@ -15,12 +15,6 @@ func NewGitHub(baseURL, token string) GitHub {
 	return GitHub{newAPI("github", baseURL, token)}
 }
 
-// WithoutResponseSizeLimit returns a copy with no size limit on successful JSON responses.
-func (api GitHub) WithoutResponseSizeLimit() GitHub {
-	api.unlimitedJSONBody = true
-	return api
-}
-
 func githubRepository(repository string) string {
 	owner, name, _ := strings.Cut(repository, "/")
 	return "/repos/" + url.PathEscape(owner) + "/" + url.PathEscape(name)

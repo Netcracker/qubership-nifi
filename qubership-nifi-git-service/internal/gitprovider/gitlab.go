@@ -14,12 +14,6 @@ func NewGitLab(baseURL, token string) GitLab {
 	return GitLab{newAPI("gitlab", baseURL, token)}
 }
 
-// WithoutResponseSizeLimit returns a copy with no size limit on successful JSON responses.
-func (api GitLab) WithoutResponseSizeLimit() GitLab {
-	api.unlimitedJSONBody = true
-	return api
-}
-
 func gitlabProject(repository string) string {
 	return "/projects/" + url.PathEscape(repository)
 }
