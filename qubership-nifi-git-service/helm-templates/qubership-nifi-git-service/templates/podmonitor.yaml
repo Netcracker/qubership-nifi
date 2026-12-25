@@ -5,10 +5,10 @@
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
-  name: {{ $name | quote }}
-  namespace: {{ .Release.Namespace | quote }}
+  name: '{{ $name }}'
+  namespace: '{{ .Release.Namespace }}'
   labels:
-    k8s-app: {{ $name | trunc 63 | trimSuffix "-" | quote }}
+    k8s-app: '{{ $name | trunc 63 | trimSuffix "-" }}'
     {{- toYaml $labels | nindent 4 }}
 spec:
   podMetricsEndpoints:
@@ -19,7 +19,7 @@ spec:
   jobLabel: app.kubernetes.io/name
   namespaceSelector:
     matchNames:
-      - {{ .Release.Namespace | quote }}
+      - '{{ .Release.Namespace }}'
   selector:
     matchLabels:
       {{- include "qubership-nifi-git-service.selectorLabels" . | nindent 6 }}

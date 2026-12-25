@@ -14,15 +14,15 @@
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: {{ .Values.SERVICE_NAME | quote }}
-  namespace: {{ .Release.Namespace | quote }}
+  name: '{{ .Values.SERVICE_NAME }}'
+  namespace: '{{ .Release.Namespace }}'
   labels:
     {{- include "qubership-nifi-git-service.labels" . | nindent 4 }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: {{ .Values.SERVICE_NAME | quote }}
+    name: '{{ .Values.SERVICE_NAME }}'
   minReplicas: {{ .Values.HPA_MIN_REPLICAS | int64 }}
   maxReplicas: {{ .Values.HPA_MAX_REPLICAS | int64 }}
   metrics:

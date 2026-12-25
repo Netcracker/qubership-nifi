@@ -1,6 +1,6 @@
 {{- define "qubership-nifi-git-service.selectorLabels" -}}
-app.kubernetes.io/name: {{ .Values.SERVICE_NAME | quote }}
-app.kubernetes.io/instance: {{ .Release.Name | quote }}
+app.kubernetes.io/name: '{{ .Values.SERVICE_NAME }}'
+app.kubernetes.io/instance: '{{ .Release.Name }}'
 {{- end -}}
 
 {{- define "qubership-nifi-git-service.probeValue" -}}
@@ -19,7 +19,7 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- fail "Deployment rollout quantity must be between 0 and 2147483647" -}}
 {{- end -}}
 {{- if hasSuffix "%" . -}}
-{{- . | quote -}}
+'{{ . }}'
 {{- else -}}
 {{- int64 . -}}
 {{- end -}}
@@ -30,10 +30,10 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 
 {{- define "qubership-nifi-git-service.labels" -}}
 {{ include "qubership-nifi-git-service.selectorLabels" . }}
-app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/version: '{{ .Chart.AppVersion }}'
 app.kubernetes.io/component: "microservice"
 app.kubernetes.io/part-of: "qubership-nifi"
-app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
+app.kubernetes.io/managed-by: '{{ .Release.Service }}'
 app.kubernetes.io/technology: "go"
 {{- end -}}
 
@@ -41,14 +41,14 @@ app.kubernetes.io/technology: "go"
 - name: GIT_TOKEN
   valueFrom:
     secretKeyRef:
-      name: {{ .Values.GIT_TOKEN_SECRET_NAME | quote }}
-      key: {{ .Values.GIT_TOKEN_SECRET_KEY | quote }}
+      name: '{{ .Values.GIT_TOKEN_SECRET_NAME }}'
+      key: '{{ .Values.GIT_TOKEN_SECRET_KEY }}'
       optional: false
 - name: SERVICE_TOKEN
   valueFrom:
     secretKeyRef:
-      name: {{ .Values.SERVICE_TOKEN_SECRET_NAME | quote }}
-      key: {{ .Values.SERVICE_TOKEN_SECRET_KEY | quote }}
+      name: '{{ .Values.SERVICE_TOKEN_SECRET_NAME }}'
+      key: '{{ .Values.SERVICE_TOKEN_SECRET_KEY }}'
       optional: false
 {{- end -}}
 

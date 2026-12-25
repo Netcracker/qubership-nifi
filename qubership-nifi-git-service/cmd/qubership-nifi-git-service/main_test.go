@@ -111,7 +111,11 @@ func request(t *testing.T, app *fiber.App, method, path string) (int, string) {
 	if err != nil {
 		t.Fatalf("%s %s error = %v", method, path, err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close %s %s response: %v", method, path, err)
+		}
+	}()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read %s %s response: %v", method, path, err)

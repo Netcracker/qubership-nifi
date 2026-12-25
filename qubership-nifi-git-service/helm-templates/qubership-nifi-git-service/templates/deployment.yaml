@@ -1,8 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ .Values.SERVICE_NAME | quote }}
-  namespace: {{ .Release.Namespace | quote }}
+  name: '{{ .Values.SERVICE_NAME }}'
+  namespace: '{{ .Release.Namespace }}'
   labels:
     {{- include "qubership-nifi-git-service.labels" . | nindent 4 }}
 spec:
@@ -39,7 +39,7 @@ spec:
       labels:
         {{- include "qubership-nifi-git-service.labels" . | nindent 8 }}
     spec:
-      serviceAccountName: {{ .Values.SERVICE_NAME | quote }}
+      serviceAccountName: '{{ .Values.SERVICE_NAME }}'
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: {{ .Values.TERMINATION_GRACE_PERIOD_SECONDS | int64 }}
       securityContext:
@@ -65,44 +65,44 @@ spec:
         {{- end }}
         {{- $_ := set $seen $key true }}
         - maxSkew: {{ .maxSkew | default 1 | int64 }}
-          topologyKey: {{ .topologyKey | quote }}
+          topologyKey: '{{ .topologyKey | replace "'" "''" }}'
           whenUnsatisfiable: {{ $policy }}
           labelSelector:
             matchLabels:
               {{- include "qubership-nifi-git-service.selectorLabels" $ | nindent 14 }}
         {{- end }}
       containers:
-        - name: {{ .Values.SERVICE_NAME | quote }}
-          image: {{ printf "%s:%s" .Values.IMAGE_REPOSITORY .Values.TAG | quote }}
+        - name: '{{ .Values.SERVICE_NAME }}'
+          image: '{{ printf "%s:%s" .Values.IMAGE_REPOSITORY .Values.TAG | replace "'" "''" }}'
           ports:
             - name: web
               containerPort: 8080
               protocol: TCP
           env:
             - name: GIT_PROVIDER
-              value: {{ .Values.GIT_PROVIDER | quote }}
+              value: '{{ .Values.GIT_PROVIDER }}'
             - name: GIT_API_URL
-              value: {{ .Values.GIT_API_URL | quote }}
+              value: '{{ .Values.GIT_API_URL | replace "'" "''" }}'
             - name: GIT_REPOSITORY
-              value: {{ .Values.GIT_REPOSITORY | quote }}
+              value: '{{ .Values.GIT_REPOSITORY }}'
             {{- include "qubership-nifi-git-service.secretEnv" . | nindent 12 }}
             - name: LISTEN_ADDR
-              value: {{ .Values.LISTEN_ADDR | quote }}
+              value: '{{ .Values.LISTEN_ADDR }}'
             - name: BATCH_ARCHIVE_ROOT
-              value: {{ .Values.BATCH_ARCHIVE_ROOT | quote }}
+              value: '{{ .Values.BATCH_ARCHIVE_ROOT | replace "'" "''" }}'
             - name: BATCH_ARCHIVE_SIZE
-              value: {{ .Values.BATCH_ARCHIVE_SIZE | int64 | quote }}
+              value: '{{ .Values.BATCH_ARCHIVE_SIZE | int64 }}'
             - name: LOG_LEVEL
-              value: {{ .Values.LOG_LEVEL | quote }}
+              value: '{{ .Values.LOG_LEVEL }}'
             - name: MONITORING_ENABLED
-              value: {{ .Values.MONITORING_ENABLED | quote }}
+              value: '{{ .Values.MONITORING_ENABLED }}'
           resources:
             requests:
-              cpu: {{ .Values.CPU_REQUEST | quote }}
-              memory: {{ .Values.MEMORY_REQUEST | quote }}
+              cpu: '{{ .Values.CPU_REQUEST }}'
+              memory: '{{ .Values.MEMORY_REQUEST }}'
             limits:
-              cpu: {{ .Values.CPU_LIMIT | quote }}
-              memory: {{ .Values.MEMORY_LIMIT | quote }}
+              cpu: '{{ .Values.CPU_LIMIT }}'
+              memory: '{{ .Values.MEMORY_LIMIT }}'
           startupProbe:
             httpGet:
               path: /ready
