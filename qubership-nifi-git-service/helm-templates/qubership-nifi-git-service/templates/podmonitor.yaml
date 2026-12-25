@@ -1,0 +1,26 @@
+{{- if .Values.MONITORING_ENABLED -}}
+{{- $name := printf "%s-pod-monitor" .Values.SERVICE_NAME -}}
+{{- $labels := include "qubership-nifi-git-service.labels" . | fromYaml -}}
+{{- $_ := set $labels "app.kubernetes.io/component" "monitoring" -}}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $name | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    k8s-app: {{ $name | trunc 63 | trimSuffix "-" | quote }}
+    {{- toYaml $labels | nindent 4 }}
+spec:
+  podMetricsEndpoints:
+    - interval: 30s
+      port: web
+      scheme: http
+      path: /prometheus
+  jobLabel: app.kubernetes.io/name
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace | quote }}
+  selector:
+    matchLabels:
+      {{- include "qubership-nifi-git-service.selectorLabels" . | nindent 6 }}
+{{- end }}

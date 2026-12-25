@@ -6,13 +6,14 @@ import (
 )
 
 func TestLoad(t *testing.T) {
-	clearBatchArchiveEnvironment(t)
+	clearOptionalEnvironment(t)
 	tests := []struct {
 		name        string
 		apiURL      string
 		listenAddr  string
 		archiveRoot string
 		archiveSize string
+		monitoring  string
 		want        Settings
 	}{
 		{
@@ -21,15 +22,17 @@ func TestLoad(t *testing.T) {
 			listenAddr:  ":9090",
 			archiveRoot: "nifi/versioned-flows",
 			archiveSize: "52428800",
+			monitoring:  "true",
 			want: Settings{
-				Provider:         "github",
-				APIURL:           "https://github.example.com/api/v3",
-				Repository:       "owner/repo",
-				GitToken:         "github-git-token",
-				ServiceToken:     "github-service-token",
-				ListenAddr:       ":9090",
-				BatchArchiveRoot: "nifi/versioned-flows",
-				BatchArchiveSize: 52428800,
+				Provider:          "github",
+				APIURL:            "https://github.example.com/api/v3",
+				Repository:        "owner/repo",
+				GitToken:          "github-git-token",
+				ServiceToken:      "github-service-token",
+				ListenAddr:        ":9090",
+				BatchArchiveRoot:  "nifi/versioned-flows",
+				BatchArchiveSize:  52428800,
+				MonitoringEnabled: true,
 			},
 		},
 		{
@@ -51,6 +54,7 @@ func TestLoad(t *testing.T) {
 			apiURL:      "https://gitlab.example.com/api/v4",
 			archiveRoot: "/",
 			archiveSize: "1",
+			monitoring:  "false",
 			want: Settings{
 				Provider:         "gitlab",
 				APIURL:           "https://gitlab.example.com/api/v4",
@@ -78,6 +82,9 @@ func TestLoad(t *testing.T) {
 			if tt.archiveSize != "" {
 				t.Setenv("BATCH_ARCHIVE_SIZE", tt.archiveSize)
 			}
+			if tt.monitoring != "" {
+				t.Setenv("MONITORING_ENABLED", tt.monitoring)
+			}
 			if tt.listenAddr == "" {
 				if err := os.Unsetenv("LISTEN_ADDR"); err != nil {
 					t.Fatalf("unset LISTEN_ADDR: %v", err)
@@ -93,7 +100,7 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoadRejectsInvalidEnvironment(t *testing.T) {
-	clearBatchArchiveEnvironment(t)
+	clearOptionalEnvironment(t)
 	t.Setenv("GIT_PROVIDER", "gitlab")
 	t.Setenv("GIT_API_URL", "https://gitlab.example.com/api/v4")
 	t.Setenv("GIT_REPOSITORY", "platform/data/nifi-flows")
@@ -107,6 +114,7 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 	const tokenError = "GIT_TOKEN and SERVICE_TOKEN are required"
 	const rootError = "BATCH_ARCHIVE_ROOT must be / or a safe relative ZIP directory"
 	const sizeError = "BATCH_ARCHIVE_SIZE must be a positive integer"
+	const monitoringError = "MONITORING_ENABLED must be a boolean"
 
 	tests := []struct {
 		name      string
@@ -149,6 +157,8 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 		{"fractional archive size", "BATCH_ARCHIVE_SIZE", "1.5", sizeError},
 		{"archive size with units", "BATCH_ARCHIVE_SIZE", "1MiB", sizeError},
 		{"archive size overflow", "BATCH_ARCHIVE_SIZE", "999999999999999999999", sizeError},
+		{"invalid monitoring flag", "MONITORING_ENABLED", "enabled", monitoringError},
+		{"empty monitoring flag", "MONITORING_ENABLED", "", monitoringError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -161,9 +171,9 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 	}
 }
 
-func clearBatchArchiveEnvironment(t *testing.T) {
+func clearOptionalEnvironment(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"BATCH_ARCHIVE_ROOT", "BATCH_ARCHIVE_SIZE"} {
+	for _, name := range []string{"BATCH_ARCHIVE_ROOT", "BATCH_ARCHIVE_SIZE", "MONITORING_ENABLED"} {
 		t.Setenv(name, "")
 		if err := os.Unsetenv(name); err != nil {
 			t.Fatalf("unset %s: %v", name, err)

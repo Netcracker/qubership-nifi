@@ -11,16 +11,17 @@ import (
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
 )
 
-// Settings holds the Git connection, authentication, listener, and batch import settings.
+// Settings holds the Git connection, authentication, listener, batch import, and monitoring settings.
 type Settings struct {
-	Provider         string
-	APIURL           string
-	Repository       string
-	GitToken         string
-	ServiceToken     string
-	ListenAddr       string
-	BatchArchiveRoot string
-	BatchArchiveSize int
+	Provider          string
+	APIURL            string
+	Repository        string
+	GitToken          string
+	ServiceToken      string
+	ListenAddr        string
+	BatchArchiveRoot  string
+	BatchArchiveSize  int
+	MonitoringEnabled bool
 }
 
 // Load reads and validates settings from environment variables, using defaults for optional settings.
@@ -62,6 +63,12 @@ func Load() (Settings, error) {
 		cfg.BatchArchiveSize, err = strconv.Atoi(size)
 		if err != nil || cfg.BatchArchiveSize <= 0 {
 			return Settings{}, errors.New("BATCH_ARCHIVE_SIZE must be a positive integer")
+		}
+	}
+	if enabled, present := os.LookupEnv("MONITORING_ENABLED"); present {
+		cfg.MonitoringEnabled, err = strconv.ParseBool(enabled)
+		if err != nil {
+			return Settings{}, errors.New("MONITORING_ENABLED must be a boolean")
 		}
 	}
 	return cfg, nil

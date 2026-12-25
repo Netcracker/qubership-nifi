@@ -1,0 +1,167 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.SERVICE_NAME | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "qubership-nifi-git-service.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.HPA_ENABLED }}
+  replicas: {{ .Values.REPLICAS | int }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  strategy:
+    {{- if eq .Values.DEPLOYMENT_STRATEGY_TYPE "recreate" }}
+    type: Recreate
+    {{- else if eq .Values.DEPLOYMENT_STRATEGY_TYPE "best_effort_controlled_rollout" }}
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: "80%"
+    {{- else if eq .Values.DEPLOYMENT_STRATEGY_TYPE "ramped_slow_rollout" }}
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    {{- else if eq .Values.DEPLOYMENT_STRATEGY_TYPE "custom_rollout" }}
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ include "qubership-nifi-git-service.rolloutValue" .Values.DEPLOYMENT_STRATEGY_MAXSURGE }}
+      maxUnavailable: {{ include "qubership-nifi-git-service.rolloutValue" .Values.DEPLOYMENT_STRATEGY_MAXUNAVAILABLE }}
+    {{- else }}
+    {{- fail "Unsupported DEPLOYMENT_STRATEGY_TYPE" }}
+    {{- end }}
+  selector:
+    matchLabels:
+      {{- include "qubership-nifi-git-service.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "qubership-nifi-git-service.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Values.SERVICE_NAME | quote }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.TERMINATION_GRACE_PERIOD_SECONDS | int64 }}
+      securityContext:
+        runAsNonRoot: true
+        {{- if eq .Values.PAAS_PLATFORM "KUBERNETES" }}
+        runAsUser: 10001
+        runAsGroup: 0
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.AFFINITY }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- $topologies := .Values.CLOUD_TOPOLOGIES | default (list (dict "topologyKey" .Values.CLOUD_TOPOLOGY_KEY)) }}
+      {{- $seen := dict }}
+      topologySpreadConstraints:
+        {{- range $topologies }}
+        {{- $policy := .whenUnsatisfiable | default "ScheduleAnyway" }}
+        {{- $key := printf "%s/%s" .topologyKey $policy }}
+        {{- if hasKey $seen $key }}
+        {{- fail (printf "Duplicate topology spread constraint for %s" $key) }}
+        {{- end }}
+        {{- $_ := set $seen $key true }}
+        - maxSkew: {{ .maxSkew | default 1 | int64 }}
+          topologyKey: {{ .topologyKey | quote }}
+          whenUnsatisfiable: {{ $policy }}
+          labelSelector:
+            matchLabels:
+              {{- include "qubership-nifi-git-service.selectorLabels" $ | nindent 14 }}
+        {{- end }}
+      containers:
+        - name: {{ .Values.SERVICE_NAME | quote }}
+          image: {{ printf "%s:%s" .Values.IMAGE_REPOSITORY .Values.TAG | quote }}
+          ports:
+            - name: web
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: GIT_PROVIDER
+              value: {{ .Values.GIT_PROVIDER | quote }}
+            - name: GIT_API_URL
+              value: {{ .Values.GIT_API_URL | quote }}
+            - name: GIT_REPOSITORY
+              value: {{ .Values.GIT_REPOSITORY | quote }}
+            {{- include "qubership-nifi-git-service.secretEnv" . | nindent 12 }}
+            - name: LISTEN_ADDR
+              value: {{ .Values.LISTEN_ADDR | quote }}
+            - name: BATCH_ARCHIVE_ROOT
+              value: {{ .Values.BATCH_ARCHIVE_ROOT | quote }}
+            - name: BATCH_ARCHIVE_SIZE
+              value: {{ .Values.BATCH_ARCHIVE_SIZE | int64 | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.LOG_LEVEL | quote }}
+            - name: MONITORING_ENABLED
+              value: {{ .Values.MONITORING_ENABLED | quote }}
+          resources:
+            requests:
+              cpu: {{ .Values.CPU_REQUEST | quote }}
+              memory: {{ .Values.MEMORY_REQUEST | quote }}
+            limits:
+              cpu: {{ .Values.CPU_LIMIT | quote }}
+              memory: {{ .Values.MEMORY_LIMIT | quote }}
+          startupProbe:
+            httpGet:
+              path: /ready
+              port: web
+              scheme: HTTP
+            initialDelaySeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_STARTUP_INITIAL_DELAY_SECONDS 5) }}
+            timeoutSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_STARTUP_TIMEOUT_SECONDS 5) }}
+            periodSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_STARTUP_PERIOD_SECONDS 2) }}
+            failureThreshold: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_STARTUP_FAILURE_THRESHOLD 20) }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: web
+              scheme: HTTP
+            initialDelaySeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_LIVENESS_INITIAL_DELAY_SECONDS 10) }}
+            timeoutSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_LIVENESS_TIMEOUT_SECONDS 5) }}
+            periodSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_LIVENESS_PERIOD_SECONDS 5) }}
+            failureThreshold: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_LIVENESS_FAILURE_THRESHOLD 3) }}
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: web
+              scheme: HTTP
+            initialDelaySeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_READINESS_INITIAL_DELAY_SECONDS 2) }}
+            timeoutSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_READINESS_TIMEOUT_SECONDS 5) }}
+            periodSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_READINESS_PERIOD_SECONDS 2) }}
+            successThreshold: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_READINESS_SUCCESS_THRESHOLD 1) }}
+            failureThreshold: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_READINESS_FAILURE_THRESHOLD 15) }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: {{ .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
+            capabilities:
+              drop:
+                - ALL
+          {{- if .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
+          volumeMounts:
+            # The base image entrypoint restores its CA bundle and updates the trust store.
+            - name: ca-certs
+              mountPath: /etc/ssl/certs
+            - name: local-ca-certs
+              mountPath: /usr/local/share/ca-certificates
+            # OpenShift's assigned UID may require an NSS wrapper passwd file.
+            - name: nss
+              mountPath: /app/nss
+            - name: tmp
+              mountPath: /tmp
+            - name: certificate-input
+              mountPath: /tmp/cert
+          {{- end }}
+      {{- if .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
+      volumes:
+        - name: ca-certs
+          emptyDir: {}
+        - name: local-ca-certs
+          emptyDir: {}
+        - name: nss
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: certificate-input
+          emptyDir: {}
+      {{- end }}

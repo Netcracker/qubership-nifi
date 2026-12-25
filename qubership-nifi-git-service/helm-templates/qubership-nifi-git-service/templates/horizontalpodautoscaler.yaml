@@ -1,0 +1,41 @@
+{{- if .Values.HPA_ENABLED -}}
+{{- if lt (int64 .Values.HPA_MAX_REPLICAS) (int64 .Values.HPA_MIN_REPLICAS) -}}
+{{- fail "HPA_MAX_REPLICAS must be greater than or equal to HPA_MIN_REPLICAS" -}}
+{{- end -}}
+{{- $cpuRequest := include "qubership-nifi-git-service.toMillicores" .Values.CPU_REQUEST | float64 -}}
+{{- $cpuLimit := include "qubership-nifi-git-service.toMillicores" .Values.CPU_LIMIT | float64 -}}
+{{- if gt $cpuRequest $cpuLimit -}}
+{{- fail "CPU_REQUEST must not exceed CPU_LIMIT" -}}
+{{- end -}}
+{{- $target := divf (mulf .Values.HPA_AVG_CPU_UTILIZATION_TARGET_PERCENT $cpuLimit) $cpuRequest -}}
+{{- if or (lt $target 1.0) (gt $target 2147483647.0) -}}
+{{- fail "Calculated HPA CPU utilization must be between 1 and 2147483647" -}}
+{{- end -}}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Values.SERVICE_NAME | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "qubership-nifi-git-service.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Values.SERVICE_NAME | quote }}
+  minReplicas: {{ .Values.HPA_MIN_REPLICAS | int64 }}
+  maxReplicas: {{ .Values.HPA_MAX_REPLICAS | int64 }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          # Qubership expresses the CPU target as a percentage of the limit.
+          averageUtilization: {{ $target | int64 }}
+  behavior:
+    scaleUp:
+      {{- include "qubership-nifi-git-service.scalingBehavior" (list .Values "UP") | nindent 6 }}
+    scaleDown:
+      {{- include "qubership-nifi-git-service.scalingBehavior" (list .Values "DOWN") | nindent 6 }}
+{{- end }}

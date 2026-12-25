@@ -1,0 +1,12 @@
+IMAGE_REPOSITORY: "qubership-nifi-git-service"
+TAG: "codex-stage10-local"
+
+GIT_PROVIDER: "github"
+GIT_API_URL: "https://api.github.com"
+GIT_REPOSITORY: "owner/repo"
+
+GIT_TOKEN_SECRET_NAME: "git-secret"
+SERVICE_TOKEN_SECRET_NAME: "service-secret"
+
+HPA_ENABLED: false
+MONITORING_ENABLED: false

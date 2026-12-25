@@ -1,0 +1,1117 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "NiFi Git service Helm values",
+  "description": "Configuration for standalone Helm deployments of the NiFi Git service.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "SERVICE_NAME",
+    "IMAGE_REPOSITORY",
+    "TAG",
+    "PAAS_PLATFORM",
+    "REPLICAS",
+    "DEPLOYMENT_STRATEGY_TYPE",
+    "TERMINATION_GRACE_PERIOD_SECONDS",
+    "READONLY_CONTAINER_FILE_SYSTEM_ENABLED",
+    "GIT_PROVIDER",
+    "GIT_API_URL",
+    "GIT_REPOSITORY",
+    "GIT_TOKEN_SECRET_NAME",
+    "GIT_TOKEN_SECRET_KEY",
+    "SERVICE_TOKEN_SECRET_NAME",
+    "SERVICE_TOKEN_SECRET_KEY",
+    "LISTEN_ADDR",
+    "BATCH_ARCHIVE_ROOT",
+    "BATCH_ARCHIVE_SIZE",
+    "LOG_LEVEL",
+    "MONITORING_ENABLED",
+    "HPA_ENABLED",
+    "CPU_REQUEST",
+    "CPU_LIMIT",
+    "MEMORY_REQUEST",
+    "MEMORY_LIMIT"
+  ],
+  "definitions": {
+    "secretName": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?(?:\\.[a-z0-9](?:[-a-z0-9]*[a-z0-9])?)*$"
+    },
+    "secretKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253,
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "resourceQuantity": {
+      "type": "string",
+      "pattern": "^\\+?([0-9]*[1-9][0-9]*(\\.[0-9]*)?|0*\\.[0-9]*[1-9][0-9]*)([eE][+-]?[0-9]+|[numkMGTPE]|[KMGTPE]i)?$"
+    },
+    "rolloutQuantity": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)%?$"
+        }
+      ]
+    },
+    "probeDelay": {
+      "type": "integer",
+      "minimum": -1,
+      "maximum": 2147483647
+    },
+    "probePositive": {
+      "anyOf": [
+        {
+          "const": -1
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      ]
+    },
+    "policyPeriod": {
+      "anyOf": [
+        {
+          "const": -1
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1800
+        }
+      ]
+    },
+    "stabilizationWindow": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3600
+    },
+    "selectPolicy": {
+      "type": "string",
+      "enum": [
+        "Min",
+        "Max",
+        "Disabled"
+      ]
+    },
+    "nonemptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    }
+  },
+  "properties": {
+    "SERVICE_NAME": {
+      "title": "Service name",
+      "description": "Base name of the Kubernetes resources created by the chart.",
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z](?:[-a-z0-9]*[a-z0-9])?$",
+      "examples": [
+        "qubership-nifi-git-service"
+      ],
+      "internal": true
+    },
+    "IMAGE_REPOSITORY": {
+      "title": "Image repository",
+      "description": "Container image repository or local image name. Supply the tag separately.",
+      "type": "string",
+      "pattern": "^([^\\s/@]+/)*[^\\s/:@]+$",
+      "examples": [
+        "ghcr.io/netcracker/qubership-nifi-git-service",
+        "qubership-nifi-git-service"
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "TAG": {
+      "title": "Image tag",
+      "description": "Container image tag supplied by the release or local test build.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+      "examples": [
+        "1.0.0",
+        "local"
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PAAS_PLATFORM": {
+      "title": "Target platform",
+      "description": "Kubernetes distribution used for platform-specific workload settings.",
+      "type": "string",
+      "enum": [
+        "KUBERNETES",
+        "OPENSHIFT"
+      ],
+      "examples": [
+        "KUBERNETES",
+        "OPENSHIFT"
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "REPLICAS": {
+      "title": "Replica count",
+      "description": "Number of service pods when horizontal pod autoscaling is disabled.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647,
+      "examples": [
+        1,
+        2
+      ],
+      "envSpecific": true
+    },
+    "DEPLOYMENT_STRATEGY_TYPE": {
+      "title": "Deployment strategy",
+      "description": "Strategy used to replace pods during a deployment update.",
+      "type": "string",
+      "enum": [
+        "recreate",
+        "best_effort_controlled_rollout",
+        "ramped_slow_rollout",
+        "custom_rollout"
+      ],
+      "examples": [
+        "recreate",
+        "ramped_slow_rollout"
+      ],
+      "envSpecific": true
+    },
+    "DEPLOYMENT_STRATEGY_MAXSURGE": {
+      "title": "Maximum rollout surge",
+      "description": "Maximum additional pods for the custom rolling update strategy, as a replica count or percentage.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/rolloutQuantity"
+        }
+      ],
+      "examples": [
+        1,
+        "25%"
+      ],
+      "envSpecific": true
+    },
+    "DEPLOYMENT_STRATEGY_MAXUNAVAILABLE": {
+      "title": "Maximum unavailable pods",
+      "description": "Maximum unavailable pods for the custom rolling update strategy, as a replica count or percentage.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/rolloutQuantity"
+        }
+      ],
+      "if": {
+        "type": "string",
+        "pattern": "%$"
+      },
+      "then": {
+        "pattern": "^([0-9]|[1-9][0-9]|100)%$"
+      },
+      "examples": [
+        0,
+        "25%"
+      ],
+      "envSpecific": true
+    },
+    "TERMINATION_GRACE_PERIOD_SECONDS": {
+      "title": "Termination grace period",
+      "description": "Time in seconds Kubernetes allows the pod to terminate, including the base image's 10-second signal delay and the application's 40-second shutdown timeout.",
+      "type": "integer",
+      "minimum": 50,
+      "maximum": 2147483647,
+      "examples": [
+        60
+      ],
+      "envSpecific": true
+    },
+    "READONLY_CONTAINER_FILE_SYSTEM_ENABLED": {
+      "title": "Read-only root filesystem",
+      "description": "Enable a read-only container root filesystem.",
+      "type": "boolean",
+      "examples": [
+        true,
+        false
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "GIT_PROVIDER": {
+      "title": "Git provider",
+      "description": "Git hosting service targeted by the application.",
+      "type": "string",
+      "enum": [
+        "github",
+        "gitlab"
+      ],
+      "examples": [
+        "github",
+        "gitlab"
+      ],
+      "envSpecific": true
+    },
+    "GIT_API_URL": {
+      "title": "Git API URL",
+      "description": "HTTPS API base URL without embedded credentials, query, or fragment.",
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://(\\[[0-9A-Fa-f:.]+\\]|[^\\s/@:?#]+)(:[0-9]+)?(/[^\\s?#]*)?$",
+      "examples": [
+        "https://api.github.com",
+        "https://gitlab.example.com/api/v4"
+      ],
+      "envSpecific": true
+    },
+    "GIT_REPOSITORY": {
+      "title": "Git repository",
+      "description": "Full repository path. GitHub requires owner/repo, and GitLab supports nested groups.",
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$",
+      "not": {
+        "pattern": "(^|/)\\.{1,2}(/|$)"
+      },
+      "examples": [
+        "owner/repo",
+        "group/subgroup/project"
+      ],
+      "envSpecific": true
+    },
+    "GIT_TOKEN_SECRET_NAME": {
+      "title": "Git token Secret",
+      "description": "Name of an existing Secret in the Helm release namespace containing the Git provider token.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/secretName"
+        }
+      ],
+      "examples": [
+        "git-service-provider-token"
+      ],
+      "envSpecific": true
+    },
+    "GIT_TOKEN_SECRET_KEY": {
+      "title": "Git token Secret key",
+      "description": "Key of the Git provider token in the configured Secret.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/secretKey"
+        }
+      ],
+      "examples": [
+        "GIT_TOKEN"
+      ]
+    },
+    "SERVICE_TOKEN_SECRET_NAME": {
+      "title": "Service token Secret",
+      "description": "Name of an existing Secret in the Helm release namespace containing the incoming API bearer token.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/secretName"
+        }
+      ],
+      "examples": [
+        "git-service-api-token"
+      ],
+      "envSpecific": true
+    },
+    "SERVICE_TOKEN_SECRET_KEY": {
+      "title": "Service token Secret key",
+      "description": "Key of the incoming API bearer token in the configured Secret.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/secretKey"
+        }
+      ],
+      "examples": [
+        "SERVICE_TOKEN"
+      ]
+    },
+    "LISTEN_ADDR": {
+      "title": "HTTP listener address",
+      "description": "HTTP bind address on port 8080, matching the container port and Service.",
+      "type": "string",
+      "enum": [
+        ":8080",
+        "0.0.0.0:8080"
+      ],
+      "examples": [
+        ":8080"
+      ],
+      "internal": true
+    },
+    "BATCH_ARCHIVE_ROOT": {
+      "title": "Batch archive root",
+      "description": "Directory containing bucket directories inside the ZIP archive. Use / for the archive root or a safe relative path.",
+      "type": "string",
+      "pattern": "^(/|[^/\\\\\\x00-\\x1F\\x7F]+(/[^/\\\\\\x00-\\x1F\\x7F]+)*)$",
+      "not": {
+        "anyOf": [
+          {
+            "pattern": "(^|/)(\\.{1,2}|\\.[gG][iI][tT])(/|$)"
+          },
+          {
+            "pattern": "^[A-Za-z]:"
+          }
+        ]
+      },
+      "examples": [
+        "/",
+        "nifi/versioned-flows"
+      ],
+      "envSpecific": true
+    },
+    "BATCH_ARCHIVE_SIZE": {
+      "title": "Batch archive size",
+      "description": "Maximum uploaded ZIP size in bytes. The default is 25 MiB (26214400 bytes). The upper bound preserves exact integer representation in Helm values.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "examples": [
+        26214400
+      ],
+      "envSpecific": true
+    },
+    "CPU_REQUEST": {
+      "title": "CPU request",
+      "description": "CPU reserved for the service container.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/resourceQuantity"
+        }
+      ],
+      "examples": [
+        "100m"
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "CPU_LIMIT": {
+      "title": "CPU limit",
+      "description": "Maximum CPU allocation for the service container.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/resourceQuantity"
+        }
+      ],
+      "examples": [
+        "500m"
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "MEMORY_REQUEST": {
+      "title": "Memory request",
+      "description": "Memory reserved for the service container.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/resourceQuantity"
+        }
+      ],
+      "examples": [
+        "128Mi"
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "MEMORY_LIMIT": {
+      "title": "Memory limit",
+      "description": "Maximum memory allocation for the service container.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/resourceQuantity"
+        }
+      ],
+      "examples": [
+        "512Mi"
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_STARTUP_INITIAL_DELAY_SECONDS": {
+      "title": "Startup probe initial delay",
+      "description": "Seconds to wait before starting the startup probe. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probeDelay"
+        }
+      ],
+      "examples": [
+        -1,
+        0
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_STARTUP_TIMEOUT_SECONDS": {
+      "title": "Startup probe timeout",
+      "description": "Seconds to wait for a response from the startup probe. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probePositive"
+        }
+      ],
+      "examples": [
+        -1,
+        5
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_STARTUP_PERIOD_SECONDS": {
+      "title": "Startup probe period",
+      "description": "Seconds between startup probes. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probePositive"
+        }
+      ],
+      "examples": [
+        -1,
+        5
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_STARTUP_FAILURE_THRESHOLD": {
+      "title": "Startup probe failure threshold",
+      "description": "Consecutive failures required for the startup probe to fail. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probePositive"
+        }
+      ],
+      "examples": [
+        -1,
+        3
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_LIVENESS_INITIAL_DELAY_SECONDS": {
+      "title": "Liveness probe initial delay",
+      "description": "Seconds to wait before starting the liveness probe. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probeDelay"
+        }
+      ],
+      "examples": [
+        -1,
+        0
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_LIVENESS_TIMEOUT_SECONDS": {
+      "title": "Liveness probe timeout",
+      "description": "Seconds to wait for a response from the liveness probe. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probePositive"
+        }
+      ],
+      "examples": [
+        -1,
+        5
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_LIVENESS_PERIOD_SECONDS": {
+      "title": "Liveness probe period",
+      "description": "Seconds between liveness probes. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probePositive"
+        }
+      ],
+      "examples": [
+        -1,
+        5
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_LIVENESS_FAILURE_THRESHOLD": {
+      "title": "Liveness probe failure threshold",
+      "description": "Consecutive failures required for the liveness probe to fail. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probePositive"
+        }
+      ],
+      "examples": [
+        -1,
+        3
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_READINESS_INITIAL_DELAY_SECONDS": {
+      "title": "Readiness probe initial delay",
+      "description": "Seconds to wait before starting the readiness probe. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probeDelay"
+        }
+      ],
+      "examples": [
+        -1,
+        0
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_READINESS_TIMEOUT_SECONDS": {
+      "title": "Readiness probe timeout",
+      "description": "Seconds to wait for a response from the readiness probe. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probePositive"
+        }
+      ],
+      "examples": [
+        -1,
+        5
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_READINESS_PERIOD_SECONDS": {
+      "title": "Readiness probe period",
+      "description": "Seconds between readiness probes. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probePositive"
+        }
+      ],
+      "examples": [
+        -1,
+        5
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_READINESS_SUCCESS_THRESHOLD": {
+      "title": "Readiness probe success threshold",
+      "description": "Consecutive successes required for the readiness probe to succeed after failure. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probePositive"
+        }
+      ],
+      "examples": [
+        -1,
+        1
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "PROBE_READINESS_FAILURE_THRESHOLD": {
+      "title": "Readiness probe failure threshold",
+      "description": "Consecutive failures required for the readiness probe to fail. A value of -1 selects the template default.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/probePositive"
+        }
+      ],
+      "examples": [
+        -1,
+        3
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_ENABLED": {
+      "title": "Autoscaling enabled",
+      "description": "Create a HorizontalPodAutoscaler for the service.",
+      "type": "boolean",
+      "examples": [
+        false,
+        true
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_MIN_REPLICAS": {
+      "title": "Minimum replicas",
+      "description": "Minimum replica count when autoscaling is enabled.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647,
+      "examples": [
+        1,
+        2
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_MAX_REPLICAS": {
+      "title": "Maximum replicas",
+      "description": "Maximum replica count when autoscaling is enabled. Must be at least HPA_MIN_REPLICAS.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647,
+      "examples": [
+        5
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_AVG_CPU_UTILIZATION_TARGET_PERCENT": {
+      "title": "CPU utilization target",
+      "description": "Target average CPU utilization as a percentage of CPU_LIMIT. The chart converts it to a percentage of CPU_REQUEST for the Kubernetes HPA.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "examples": [
+        75
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_UP_STABILIZATION_WINDOW_SECONDS": {
+      "title": "Scale up stabilization window",
+      "description": "Seconds during which the autoscaler considers previous scaling recommendations for scale up.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/stabilizationWindow"
+        }
+      ],
+      "examples": [
+        60
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_UP_SELECT_POLICY": {
+      "title": "Scale up policy selection",
+      "description": "Policy selection for scale up. Disabled prevents scaling in this direction.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/selectPolicy"
+        }
+      ],
+      "examples": [
+        "Max",
+        "Min",
+        "Disabled"
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_UP_PODS_PERIOD_SECONDS": {
+      "title": "Scale up pods policy period",
+      "description": "Time window in seconds for the pods scaling policy. A value of -1 disables this policy.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/policyPeriod"
+        }
+      ],
+      "examples": [
+        60,
+        -1
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_UP_PODS_VALUE": {
+      "title": "Scale up pods policy value",
+      "description": "Maximum number of pods that the autoscaler can add or remove during the scale up policy period.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647,
+      "examples": [
+        1
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_UP_PERCENT_PERIOD_SECONDS": {
+      "title": "Scale up percent policy period",
+      "description": "Time window in seconds for the percent scaling policy. A value of -1 disables this policy.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/policyPeriod"
+        }
+      ],
+      "examples": [
+        60,
+        -1
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_UP_PERCENT_VALUE": {
+      "title": "Scale up percent policy value",
+      "description": "Maximum percentage of replicas that the autoscaler can add or remove during the scale up policy period.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647,
+      "examples": [
+        100
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_DOWN_STABILIZATION_WINDOW_SECONDS": {
+      "title": "Scale down stabilization window",
+      "description": "Seconds during which the autoscaler considers previous scaling recommendations for scale down.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/stabilizationWindow"
+        }
+      ],
+      "examples": [
+        300
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_DOWN_SELECT_POLICY": {
+      "title": "Scale down policy selection",
+      "description": "Policy selection for scale down. Disabled prevents scaling in this direction.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/selectPolicy"
+        }
+      ],
+      "examples": [
+        "Max",
+        "Min",
+        "Disabled"
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_DOWN_PODS_PERIOD_SECONDS": {
+      "title": "Scale down pods policy period",
+      "description": "Time window in seconds for the pods scaling policy. A value of -1 disables this policy.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/policyPeriod"
+        }
+      ],
+      "examples": [
+        60,
+        -1
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_DOWN_PODS_VALUE": {
+      "title": "Scale down pods policy value",
+      "description": "Maximum number of pods that the autoscaler can add or remove during the scale down policy period.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647,
+      "examples": [
+        1
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_DOWN_PERCENT_PERIOD_SECONDS": {
+      "title": "Scale down percent policy period",
+      "description": "Time window in seconds for the percent scaling policy. A value of -1 disables this policy.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/policyPeriod"
+        }
+      ],
+      "examples": [
+        60,
+        -1
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "HPA_SCALING_DOWN_PERCENT_VALUE": {
+      "title": "Scale down percent policy value",
+      "description": "Maximum percentage of replicas that the autoscaler can add or remove during the scale down policy period.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647,
+      "examples": [
+        100
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "LOG_LEVEL": {
+      "title": "Log level",
+      "description": "Root logging level supported by the Qubership Go logging library.",
+      "type": "string",
+      "enum": [
+        "debug",
+        "info",
+        "warn",
+        "error",
+        "fatal"
+      ],
+      "examples": [
+        "info",
+        "debug"
+      ],
+      "envSpecific": true
+    },
+    "MONITORING_ENABLED": {
+      "title": "Monitoring enabled",
+      "description": "Enable the /prometheus endpoint and create a PodMonitor for the service. Requires a compatible monitoring operator and CRD for scraping.",
+      "type": "boolean",
+      "examples": [
+        false,
+        true
+      ],
+      "envSpecific": true
+    },
+    "AFFINITY": {
+      "title": "Pod affinity",
+      "description": "Kubernetes affinity settings for service pods.",
+      "type": "object",
+      "examples": [
+        {}
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "CLOUD_TOPOLOGY_KEY": {
+      "title": "Default topology key",
+      "description": "Node label used to spread replicas across topology domains when CLOUD_TOPOLOGIES is empty.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/nonemptyString"
+        }
+      ],
+      "examples": [
+        "kubernetes.io/hostname",
+        "topology.kubernetes.io/zone"
+      ],
+      "envSpecific": true,
+      "internal": true
+    },
+    "CLOUD_TOPOLOGIES": {
+      "title": "Topology spread constraints",
+      "description": "Optional topology spread rules. The chart supplies a selector for its own pods.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "topologyKey"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "topologyKey": {
+            "$ref": "#/definitions/nonemptyString"
+          },
+          "maxSkew": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "whenUnsatisfiable": {
+            "type": "string",
+            "enum": [
+              "DoNotSchedule",
+              "ScheduleAnyway"
+            ]
+          }
+        }
+      },
+      "examples": [
+        [
+          {
+            "topologyKey": "topology.kubernetes.io/zone",
+            "maxSkew": 1,
+            "whenUnsatisfiable": "ScheduleAnyway"
+          }
+        ]
+      ],
+      "envSpecific": true,
+      "internal": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "GIT_PROVIDER": {
+            "const": "github"
+          }
+        },
+        "required": [
+          "GIT_PROVIDER"
+        ]
+      },
+      "then": {
+        "properties": {
+          "GIT_REPOSITORY": {
+            "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "DEPLOYMENT_STRATEGY_TYPE": {
+            "const": "custom_rollout"
+          }
+        },
+        "required": [
+          "DEPLOYMENT_STRATEGY_TYPE"
+        ]
+      },
+      "then": {
+        "required": [
+          "DEPLOYMENT_STRATEGY_MAXSURGE",
+          "DEPLOYMENT_STRATEGY_MAXUNAVAILABLE"
+        ],
+        "not": {
+          "properties": {
+            "DEPLOYMENT_STRATEGY_MAXSURGE": {
+              "enum": [
+                0,
+                "0",
+                "0%"
+              ]
+            },
+            "DEPLOYMENT_STRATEGY_MAXUNAVAILABLE": {
+              "enum": [
+                0,
+                "0",
+                "0%"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "HPA_ENABLED",
+          "HPA_SCALING_UP_SELECT_POLICY"
+        ],
+        "properties": {
+          "HPA_ENABLED": {
+            "const": true
+          },
+          "HPA_SCALING_UP_SELECT_POLICY": {
+            "enum": [
+              "Min",
+              "Max"
+            ]
+          }
+        }
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "HPA_SCALING_UP_PODS_PERIOD_SECONDS"
+            ],
+            "properties": {
+              "HPA_SCALING_UP_PODS_PERIOD_SECONDS": {
+                "minimum": 1
+              }
+            }
+          },
+          {
+            "required": [
+              "HPA_SCALING_UP_PERCENT_PERIOD_SECONDS"
+            ],
+            "properties": {
+              "HPA_SCALING_UP_PERCENT_PERIOD_SECONDS": {
+                "minimum": 1
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "HPA_ENABLED",
+          "HPA_SCALING_DOWN_SELECT_POLICY"
+        ],
+        "properties": {
+          "HPA_ENABLED": {
+            "const": true
+          },
+          "HPA_SCALING_DOWN_SELECT_POLICY": {
+            "enum": [
+              "Min",
+              "Max"
+            ]
+          }
+        }
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "HPA_SCALING_DOWN_PODS_PERIOD_SECONDS"
+            ],
+            "properties": {
+              "HPA_SCALING_DOWN_PODS_PERIOD_SECONDS": {
+                "minimum": 1
+              }
+            }
+          },
+          {
+            "required": [
+              "HPA_SCALING_DOWN_PERCENT_PERIOD_SECONDS"
+            ],
+            "properties": {
+              "HPA_SCALING_DOWN_PERCENT_PERIOD_SECONDS": {
+                "minimum": 1
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "HPA_ENABLED": {
+            "const": true
+          }
+        },
+        "required": [
+          "HPA_ENABLED"
+        ]
+      },
+      "then": {
+        "required": [
+          "HPA_MIN_REPLICAS",
+          "HPA_MAX_REPLICAS",
+          "HPA_AVG_CPU_UTILIZATION_TARGET_PERCENT",
+          "HPA_SCALING_UP_STABILIZATION_WINDOW_SECONDS",
+          "HPA_SCALING_UP_SELECT_POLICY",
+          "HPA_SCALING_UP_PODS_PERIOD_SECONDS",
+          "HPA_SCALING_UP_PODS_VALUE",
+          "HPA_SCALING_UP_PERCENT_PERIOD_SECONDS",
+          "HPA_SCALING_UP_PERCENT_VALUE",
+          "HPA_SCALING_DOWN_STABILIZATION_WINDOW_SECONDS",
+          "HPA_SCALING_DOWN_SELECT_POLICY",
+          "HPA_SCALING_DOWN_PODS_PERIOD_SECONDS",
+          "HPA_SCALING_DOWN_PODS_VALUE",
+          "HPA_SCALING_DOWN_PERCENT_PERIOD_SECONDS",
+          "HPA_SCALING_DOWN_PERCENT_VALUE"
+        ]
+      }
+    }
+  ]
+}

@@ -16,7 +16,7 @@ See the [API reference](docs/api-reference.md) for request examples, responses, 
 ## Configuration
 
 Set these environment variables before starting the service locally, in Docker, or in Kubernetes.
-The Git connection and token variables are required. The listener address and batch archive settings have defaults.
+The Git connection and token variables are required. The other settings have defaults.
 
 | Variable | Value |
 | --- | --- |
@@ -28,10 +28,71 @@ The Git connection and token variables are required. The listener address and ba
 | `LISTEN_ADDR` | Optional listen address. Defaults to `:8080`. |
 | `BATCH_ARCHIVE_ROOT` | Directory containing bucket directories inside a ZIP archive. Defaults to `/` (archive root). |
 | `BATCH_ARCHIVE_SIZE` | Maximum uploaded ZIP size in bytes. Defaults to `26214400` (25 MiB). |
+| `MONITORING_ENABLED` | Enable the Prometheus metrics endpoint. Defaults to `false`. |
+| `LOG_LEVEL` | Root logging level: `debug`, `info`, `warn`, `error`, or `fatal`. Defaults to `info`. |
 
 Use `/` or a relative directory such as `nifi/versioned-flows` for `BATCH_ARCHIVE_ROOT`. Separate directory names
 with `/` and omit trailing slashes, empty components, and the reserved path segments `.`, `..`, and `.git`.
 Set `BATCH_ARCHIVE_SIZE` to a positive integer. Both batch archive settings are validated at startup.
+
+### Health and metrics endpoints
+
+The service provides the following HTTP endpoints without bearer-token authentication:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /health` | Liveness. Returns HTTP 200 with `{"status":"UP"}` while the HTTP server responds. |
+| `GET /ready` | Readiness. Returns HTTP 200 with `{"status":"UP"}` during service operation. Requests handled after shutdown starts return HTTP 503 with `{"status":"PROBLEM"}`. |
+| `GET /prometheus` | Prometheus metrics, including HTTP request counts and latencies. Available when `MONITORING_ENABLED=true`. Otherwise returns HTTP 404. |
+
+Health and readiness checks are independent of Git provider availability. Git operation endpoints require the service
+bearer token.
+
+### Kubernetes credentials
+
+Before deploying the Helm chart, create Secrets in the Helm release namespace. One Secret holds the Git provider
+access token, and the other holds the bearer token used by clients of the service. You can also use one existing
+Secret with two separate keys.
+
+For example, with a release in the `nifi` namespace, load each token from a file containing its exact value:
+
+```sh
+kubectl -n nifi create secret generic git-service-provider-token \
+  --from-file=GIT_TOKEN=/path/to/git-token
+kubectl -n nifi create secret generic git-service-api-token \
+  --from-file=SERVICE_TOKEN=/path/to/service-token
+```
+
+Set these references in the Helm deployment values:
+
+```yaml
+GIT_TOKEN_SECRET_NAME: "git-service-provider-token"
+GIT_TOKEN_SECRET_KEY: "GIT_TOKEN"
+SERVICE_TOKEN_SECRET_NAME: "git-service-api-token"
+SERVICE_TOKEN_SECRET_KEY: "SERVICE_TOKEN"
+```
+
+Manage the token values through your Kubernetes Secret provisioning process. When you rotate a token, update the
+corresponding Secret and restart the service pods so they obtain the new environment variable values. For a Deployment
+using the default `SERVICE_NAME`, run:
+
+```sh
+kubectl -n nifi rollout restart deployment/qubership-nifi-git-service
+```
+
+Coordinate service token rotation with API clients so they use the new bearer token.
+
+### Kubernetes networking and runtime
+
+The Helm chart creates an internal ClusterIP Service on port `8080`. Use the service name within the release namespace,
+or the namespace-qualified Service DNS name from another namespace, such as
+`http://qubership-nifi-git-service.nifi.svc:8080`. Choose a unique `SERVICE_NAME` for each release in a namespace.
+
+Set `PAAS_PLATFORM` to `KUBERNETES` or `OPENSHIFT` for the target cluster. The root filesystem is read-only by default
+and the chart mounts temporary volumes required by the base image's certificate and user initialization.
+
+`TERMINATION_GRACE_PERIOD_SECONDS` defaults to 60 seconds and accepts a minimum of 50 seconds. This allows for the
+base image's default 10-second signal forwarding delay and the application's 40-second shutdown timeout.
 
 ## Run
 
