@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!go.mod
+!go.sum
+!application.yaml
+!cmd/
+!cmd/**
+!internal/
+!internal/**
