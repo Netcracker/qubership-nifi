@@ -17,21 +17,16 @@ See the [API reference](docs/api-reference.md) for request examples, responses, 
 
 Set these environment variables before starting the service locally, in Docker, or in Kubernetes.
 
-| Variable | Required | Value |
-| --- | --- | --- |
-| `GIT_PROVIDER` | Yes | `github` or `gitlab`. |
-| `GIT_API_URL` | Yes | HTTPS API base, such as `https://api.github.com`, `https://github.example.com/api/v3`, or `https://gitlab.example.com/api/v4`. |
-| `GIT_REPOSITORY` | Yes | Target repository for this deployment, such as `owner/repo` for GitHub or `group/subgroup/project` for GitLab. |
-| `GIT_TOKEN` | Yes | Git provider token with permission to read the repository, create branches, and commit files. |
-| `SERVICE_TOKEN` | Yes | Bearer token that clients send to this service. |
-| `LISTEN_ADDR` | No | Listen address. Defaults to `:8080`. |
-| `BATCH_ARCHIVE_ROOT` | No | Directory containing bucket directories inside a ZIP archive. Defaults to `nifi/versioned-flows`. |
-| `BATCH_ARCHIVE_SIZE` | No | Maximum uploaded ZIP size in bytes. Defaults to `26214400` (25 MiB). |
-
-Use `/` or a relative directory such as `nifi/versioned-flows` for `BATCH_ARCHIVE_ROOT`. Separate directory names
-with `/` and omit trailing slashes, empty components, and the reserved path segments `.`, `..`, and `.git`.
-Set `BATCH_ARCHIVE_SIZE` to a positive integer at most the platform's maximum signed integer minus 65536 bytes
-(64 KiB reserved for multipart overhead). Both batch archive settings are validated at startup.
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `GIT_PROVIDER` | Yes | None | `github` or `gitlab`. |
+| `GIT_API_URL` | Yes | None | HTTPS API base, such as `https://api.github.com`, `https://github.example.com/api/v3`, or `https://gitlab.example.com/api/v4`. |
+| `GIT_REPOSITORY` | Yes | None | Target repository for this deployment, such as `owner/repo` for GitHub or `group/subgroup/project` for GitLab. |
+| `GIT_TOKEN` | Yes | None | Git provider token with permission to read the repository, create branches, and commit files. |
+| `SERVICE_TOKEN` | Yes | None | Bearer token that clients send to this service. |
+| `LISTEN_ADDR` | No | `:8080` | Listen address. |
+| `BATCH_ARCHIVE_ROOT` | No | `nifi/versioned-flows` | Directory containing bucket directories inside a ZIP archive. Use `/` or a relative directory. Separate directory names with `/` and omit trailing slashes, empty components, and the reserved path segments `.`, `..`, and `.git`. Validated at startup. |
+| `BATCH_ARCHIVE_SIZE` | No | `26214400` (25 MiB) | Maximum uploaded ZIP size in bytes. Use a positive integer at most the platform's maximum signed integer minus 65536 bytes (64 KiB reserved for multipart overhead). Validated at startup. |
 
 ## Run
 

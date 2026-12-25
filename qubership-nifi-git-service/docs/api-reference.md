@@ -149,10 +149,21 @@ An invalid Git token returns 502 with `PROVIDER_AUTHENTICATION_FAILED`.
 ## Import a batch of flow versions
 
 Use `POST /api/v1/flow/batchImport` to import multiple NiFi flows into an existing namespace branch.
-Send a `multipart/form-data` request with exactly one `namespace` text field and one `archive` file part with
-`Content-Type: application/zip` and a nonblank filename. Omit `Content-Encoding` or send a single `identity` value,
-and omit `Content-Transfer-Encoding` on both parts. Supply one `Content-Disposition` header per part and one
-`Content-Type` header for the archive part.
+
+Send a `multipart/form-data` request with exactly two parts.
+
+- `namespace` - A text field. Follow the [branch creation rules](#create-a-namespace-branch) for the namespace.
+- `archive` - A ZIP archive containing NiFi flow JSON files, with a nonblank filename and exactly one
+  `Content-Type: application/zip` header. See [Archive requirements](#archive-requirements).
+
+The following header requirements apply.
+
+- `Content-Encoding` - Omit the request header or send a single `identity` value.
+- `Content-Transfer-Encoding` - Omit this header on both parts.
+- `Content-Disposition` - Supply exactly one header per part.
+
+The complete multipart request must not exceed `BATCH_ARCHIVE_SIZE + 65536` bytes
+(64 KiB reserved for multipart overhead).
 
 ```sh
 curl -X POST 'http://localhost:8080/api/v1/flow/batchImport' \
@@ -161,7 +172,8 @@ curl -X POST 'http://localhost:8080/api/v1/flow/batchImport' \
   -F 'archive=@flows.zip;type=application/zip'
 ```
 
-The namespace follows the same rules as [branch creation](#create-a-namespace-branch).
+### Archive requirements
+
 Each flow must be a complete JSON object stored at `<bucketId>/<flowId>.json` relative to `BATCH_ARCHIVE_ROOT`.
 For example, with the default root `nifi/versioned-flows`, the ZIP can contain these entries.
 
@@ -171,12 +183,13 @@ nifi/versioned-flows/shared/child.json
 ```
 
 Use `/` as the configured root if the bucket directories are at the top level of the ZIP.
-The uploaded ZIP must not exceed `BATCH_ARCHIVE_SIZE` (25 MiB by default). The complete multipart request must not
-exceed `BATCH_ARCHIVE_SIZE + 65536` bytes (64 KiB reserved for multipart overhead).
+The uploaded ZIP must not exceed `BATCH_ARCHIVE_SIZE` (25 MiB by default).
 Regular files outside the configured root are excluded from import. All entries must still have safe, unique paths
 and supported entry types.
 The ZIP and dependencies between archived flows are validated before any Git writes.
 Cyclic dependencies reject the batch.
+
+### Import behavior
 
 The service imports children before their parents, resolves references outside the archive on the target branch, and
 stores flows under `nifi/versioned-flows/<bucketId>/<flowId>.json`. Each changed flow gets its own Git commit.
