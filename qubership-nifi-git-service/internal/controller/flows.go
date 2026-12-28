@@ -33,7 +33,7 @@ func APIErrorHandler(c *fiber.Ctx, err error) error {
 	return fiber.DefaultErrorHandler(c, err)
 }
 
-// NewAPIErrorHandler adds JSON batch body-limit responses to the existing API error handler.
+// NewAPIErrorHandler adds JSON batch body-limit and bad-request responses to the existing API error handler.
 func NewAPIErrorHandler(maxArchiveSize int) fiber.ErrorHandler {
 	return func(c *fiber.Ctx, err error) error {
 		var failure *fiber.Error

@@ -88,12 +88,17 @@ func batchParts(archive []byte) []batchPart {
 
 func batchApp(t *testing.T, f importFixture, steps []importStep, max int) *fiber.App {
 	t.Helper()
+	return batchAppWithFlowLimit(t, f, steps, max, entity.DefaultBatchFlowSize)
+}
+
+func batchAppWithFlowLimit(t *testing.T, f importFixture, steps []importStep, max, maxFlowSize int) *fiber.App {
+	t.Helper()
 	git := f.git(t, steps)
 	app := fiber.New(fiber.Config{BodyLimit: entity.MaxFlowSize, DisableStartupMessage: true, ErrorHandler: NewAPIErrorHandler(max), ReadTimeout: 40 * time.Second, WriteTimeout: 40 * time.Second})
 	flows := service.NewFlows(f.provider, f.repository, git)
 	RegisterFlowRoutes(app, flows, "service-token")
 	RegisterBranchRoutes(app, service.NewBranches(f.provider, f.repository, git), "service-token")
-	if err := RegisterBatchRoutes(app, flows, "service-token", testArchiveRoot, max); err != nil {
+	if err := RegisterBatchRoutes(app, flows, "service-token", testArchiveRoot, max, maxFlowSize); err != nil {
 		t.Fatal(err)
 	}
 	return app
@@ -313,6 +318,32 @@ func TestBatchRejectsInvalidChildCoordinates(t *testing.T) {
 	}
 }
 
+func TestBatchRejectsOversizedUncompressedFlow(t *testing.T) {
+	const (
+		limit = 1024
+		path  = "flows/orders/oversized.json"
+	)
+	archive := controllerZIP(t,
+		controllerZIPEntry{"flows/orders/valid.json", []byte(`{}`)},
+		controllerZIPEntry{path, []byte("{}" + strings.Repeat(" ", limit-1))},
+	)
+	body, contentType := batchMultipart(t, batchParts(archive)...)
+	for _, f := range importFixtures {
+		t.Run(f.provider, func(t *testing.T) {
+			app := batchAppWithFlowLimit(t, f, nil, len(archive), limit)
+			response := batchCall(t, app, batchImportRoute, "service-token", contentType, body)
+			got := assertBatchError(t, response, http.StatusRequestEntityTooLarge, "ARCHIVE_LIMIT_EXCEEDED")
+			want := batchErrorBody{
+				Code: "ARCHIVE_LIMIT_EXCEEDED", Message: "The uncompressed flow entry exceeds the configured flow size limit.",
+				EntryPath: path, Limit: "flow_size", Max: limit,
+			}
+			if got != want {
+				t.Errorf("oversized flow response = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
 func assertBatchResult(t *testing.T, response *http.Response, f importFixture, status int, overall entity.BatchStatus, code string, results ...entity.BatchFlowStatus) entity.BatchImportResponse {
 	t.Helper()
 	var got entity.BatchImportResponse
@@ -379,6 +410,13 @@ func TestBatchImportResponses(t *testing.T) {
 				steps := append(f.begin(), f.parent(importHead, "", "")...)
 				steps = append(steps, f.head(importHead), f.write("{}", false, 201), f.branchStep(f.repository, importTarget, "", 404))
 				assertBatchResult(t, batchCall(t, batchApp(t, f, steps, len(archive)), batchImportRoute, "service-token", contentType, body), f, 409, entity.BatchStatusFailed, "TARGET_BRANCH_CHANGED", entity.BatchFlowStatusFailed)
+			})
+			t.Run("branch deleted between flows", func(t *testing.T) {
+				archive := controllerZIP(t, entry, controllerZIPEntry{"flows/shared/child.json", []byte("{}")})
+				body, contentType := batchMultipart(t, batchParts(archive)...)
+				steps := append(f.begin(), f.parent(importHead, "", "")...)
+				steps = append(steps, f.head(importHead), f.write("{}", false, 201), f.head(importNext), f.branchStep(f.repository, importTarget, "", 404))
+				assertBatchResult(t, batchCall(t, batchApp(t, f, steps, len(archive)), batchImportRoute, "service-token", contentType, body), f, 409, entity.BatchStatusPartiallySucceeded, "TARGET_BRANCH_CHANGED", entity.BatchFlowStatusCommitted, entity.BatchFlowStatusSkipped)
 			})
 			t.Run("repository missing", func(t *testing.T) {
 				steps := []importStep{f.repositoryStep(f.repository, 404)}
@@ -656,7 +694,7 @@ func TestBatchRouteRequestConfig(t *testing.T) {
 	const maxArchiveSize = math.MaxInt - (64 << 10)
 	for _, max := range []int{1, maxArchiveSize} {
 		app := fiber.New()
-		if err := RegisterBatchRoutes(app, service.Flows{}, "service-token", testArchiveRoot, max); err != nil {
+		if err := RegisterBatchRoutes(app, service.Flows{}, "service-token", testArchiveRoot, max, entity.DefaultBatchFlowSize); err != nil {
 			t.Fatalf("RegisterBatchRoutes() with archive size %d = %v, want nil", max, err)
 		}
 		var header fasthttp.RequestHeader
@@ -668,8 +706,18 @@ func TestBatchRouteRequestConfig(t *testing.T) {
 		}
 	}
 	for _, max := range []int{-1, 0, maxArchiveSize + 1, math.MaxInt} {
-		if err := RegisterBatchRoutes(fiber.New(), service.Flows{}, "service-token", testArchiveRoot, max); err == nil {
+		if err := RegisterBatchRoutes(fiber.New(), service.Flows{}, "service-token", testArchiveRoot, max, entity.DefaultBatchFlowSize); err == nil {
 			t.Errorf("RegisterBatchRoutes() with archive size %d = nil, want size validation error", max)
+		}
+	}
+	for _, max := range []int{1, math.MaxInt - 1} {
+		if err := RegisterBatchRoutes(fiber.New(), service.Flows{}, "service-token", testArchiveRoot, 25<<20, max); err != nil {
+			t.Errorf("RegisterBatchRoutes() with flow size %d = %v, want nil", max, err)
+		}
+	}
+	for _, max := range []int{-1, 0, math.MaxInt} {
+		if err := RegisterBatchRoutes(fiber.New(), service.Flows{}, "service-token", testArchiveRoot, 25<<20, max); err == nil {
+			t.Errorf("RegisterBatchRoutes() with flow size %d = nil, want size validation error", max)
 		}
 	}
 }

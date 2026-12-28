@@ -23,7 +23,7 @@ type batchFlow struct {
 
 // readBatchArchive validates the archive and collects flow destinations and child references.
 // The returned entries refer to the supplied archive, which must remain unchanged during import.
-func readBatchArchive(ctx context.Context, archive []byte, root string, maxArchiveSize int) ([]batchFlow, error) {
+func readBatchArchive(ctx context.Context, archive []byte, root string, maxArchiveSize, maxFlowSize int) ([]batchFlow, error) {
 	if len(archive) > maxArchiveSize {
 		return nil, &entity.BatchArchiveError{
 			Cause: entity.ErrArchiveLimitExceeded, Message: "The uploaded ZIP exceeds the configured archive size limit.",
@@ -84,7 +84,7 @@ func readBatchArchive(ctx context.Context, archive []byte, root string, maxArchi
 	}
 
 	for i := range flows {
-		flow, err := readBatchFlow(ctx, flows[i].entry)
+		flow, err := readBatchFlow(ctx, flows[i].entry, maxFlowSize)
 		if err != nil {
 			return nil, err
 		}
@@ -156,8 +156,8 @@ func validateArchiveDirectory(ctx context.Context, archive []byte, entry *zip.Fi
 	return nil
 }
 
-func readBatchFlow(ctx context.Context, entry *zip.File) (map[string]any, error) {
-	data, err := readArchiveEntry(ctx, entry)
+func readBatchFlow(ctx context.Context, entry *zip.File, maxFlowSize int) (map[string]any, error) {
+	data, err := readArchiveEntry(ctx, entry, maxFlowSize)
 	if err != nil {
 		return nil, err
 	}
@@ -168,21 +168,28 @@ func readBatchFlow(ctx context.Context, entry *zip.File) (map[string]any, error)
 	return flow, nil
 }
 
-func readArchiveEntry(ctx context.Context, entry *zip.File) ([]byte, error) {
+func readArchiveEntry(ctx context.Context, entry *zip.File, maxFlowSize int) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if entry.Flags&1 != 0 { // ZIP flag bit zero indicates encryption.
 		return nil, archiveEntryError(entry.Name, entity.ErrInvalidArchive, "Encrypted ZIP entries are unsupported.")
 	}
+	if entry.UncompressedSize64 > uint64(maxFlowSize) {
+		return nil, flowSizeLimitError(entry.Name, maxFlowSize)
+	}
 	reader, err := entry.Open()
 	if err != nil {
 		return nil, archiveEntryError(entry.Name, entity.ErrInvalidArchive, "The ZIP entry could not be opened.")
 	}
-	data, readErr := io.ReadAll(archiveEntryReader{ctx: ctx, reader: reader})
+	// The ZIP header can misstate the size. Bound the decompressed stream independently.
+	data, readErr := io.ReadAll(io.LimitReader(archiveEntryReader{ctx: ctx, reader: reader}, int64(maxFlowSize)+1))
 	closeErr := reader.Close()
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if len(data) > maxFlowSize {
+		return nil, flowSizeLimitError(entry.Name, maxFlowSize)
 	}
 	if readErr != nil || closeErr != nil {
 		return nil, archiveEntryError(entry.Name, entity.ErrInvalidArchive, "The ZIP entry could not be read or its integrity verified.")
@@ -192,6 +199,13 @@ func readArchiveEntry(ctx context.Context, entry *zip.File) ([]byte, error) {
 		return nil, archiveEntryError(entry.Name, entity.ErrInvalidArchive, "The ZIP entry checksum does not match its contents.")
 	}
 	return data, nil
+}
+
+func flowSizeLimitError(path string, maxFlowSize int) error {
+	return &entity.BatchArchiveError{
+		Cause: entity.ErrArchiveLimitExceeded, Message: "The uncompressed flow entry exceeds the configured flow size limit.",
+		EntryPath: &path, Limit: "flow_size", Max: maxFlowSize,
+	}
 }
 
 func archiveEntryError(path string, cause error, message string) error {

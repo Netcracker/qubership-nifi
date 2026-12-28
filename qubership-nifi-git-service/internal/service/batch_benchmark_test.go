@@ -29,7 +29,7 @@ func benchmarkBatchPreflight(b *testing.B, count, processorCount int, topology s
 	entries, jsonBytes, edgeCount := benchmarkBatchEntries(b, count, processorCount, topology)
 	archive := makeBatchZIP(b, entries...)
 	ctx := b.Context()
-	flows, err := readBatchArchive(ctx, archive, benchmarkArchiveRoot, benchmarkArchiveLimit)
+	flows, err := readBatchArchive(ctx, archive, benchmarkArchiveRoot, benchmarkArchiveLimit, entity.DefaultBatchFlowSize)
 	if err != nil || len(flows) != count {
 		b.Fatalf("readBatchArchive() = %d flows, %v; want %d flows, nil", len(flows), err, count)
 	}
@@ -38,7 +38,7 @@ func benchmarkBatchPreflight(b *testing.B, count, processorCount int, topology s
 		b.Run("readZIP", func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				got, err := readBatchArchive(ctx, archive, benchmarkArchiveRoot, benchmarkArchiveLimit)
+				got, err := readBatchArchive(ctx, archive, benchmarkArchiveRoot, benchmarkArchiveLimit, entity.DefaultBatchFlowSize)
 				if err != nil || len(got) != count {
 					b.Fatalf("readBatchArchive() = %d flows, %v; want %d flows, nil", len(got), err, count)
 				}

@@ -12,6 +12,12 @@ const BatchMultipartOverhead = 64 << 10
 // MaxBatchArchiveSize is the largest ZIP size that leaves room for multipart overhead in an int.
 const MaxBatchArchiveSize = math.MaxInt - BatchMultipartOverhead
 
+// DefaultBatchFlowSize is the default maximum uncompressed size of one archived flow, in bytes.
+const DefaultBatchFlowSize = 64 << 20
+
+// MaxBatchFlowSize is the largest permitted flow size, leaving room to read one additional byte.
+const MaxBatchFlowSize = math.MaxInt - 1
+
 // BatchImportRequest holds a ZIP archive and the namespace that determines its target branch.
 type BatchImportRequest struct {
 	Namespace string
@@ -73,7 +79,7 @@ var (
 	ErrDependencyNotImported   = errors.New("dependency not imported")
 )
 
-// BatchArchiveError describes a preflight failure, including the entry path or archive size limit when applicable.
+// BatchArchiveError describes a preflight failure, including the entry path and size limit when applicable.
 type BatchArchiveError struct {
 	Cause     error
 	Message   string

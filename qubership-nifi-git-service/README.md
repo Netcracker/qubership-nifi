@@ -27,6 +27,7 @@ Set these environment variables before starting the service locally, in Docker, 
 | `LISTEN_ADDR` | No | `:8080` | Listen address. |
 | `BATCH_ARCHIVE_ROOT` | No | `nifi/versioned-flows` | Directory containing bucket directories inside a ZIP archive. Use `/` or a relative directory. Separate directory names with `/` and omit trailing slashes, empty components, and the reserved path segments `.`, `..`, and `.git`. Validated at startup. |
 | `BATCH_ARCHIVE_SIZE` | No | `26214400` (25 MiB) | Maximum uploaded ZIP size in bytes. Use a positive integer at most the platform's maximum signed integer minus 65536 bytes (64 KiB reserved for multipart overhead). Validated at startup. |
+| `BATCH_FLOW_SIZE` | No | `67108864` (64 MiB) | Maximum uncompressed size in bytes of each flow file under the configured archive root. Use a positive integer at most the platform's maximum signed integer minus one byte. Validated at startup. |
 
 ## Run
 

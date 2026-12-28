@@ -184,6 +184,7 @@ nifi/versioned-flows/shared/child.json
 
 Use `/` as the configured root if the bucket directories are at the top level of the ZIP.
 The uploaded ZIP must not exceed `BATCH_ARCHIVE_SIZE` (25 MiB by default).
+Each flow file in the configured root must not exceed `BATCH_FLOW_SIZE` (64 MiB by default) after decompression.
 Regular files outside the configured root are excluded from import. All entries must still have safe, unique paths
 and supported entry types.
 The ZIP and dependencies between archived flows are validated before any Git writes.
@@ -192,7 +193,8 @@ Cyclic dependencies reject the batch.
 ### Import behavior
 
 The service imports children before their parents, resolves references outside the archive on the target branch, and
-stores flows under `nifi/versioned-flows/<bucketId>/<flowId>.json`. Each changed flow gets its own Git commit.
+stores flows under `nifi/versioned-flows/<bucketId>/<flowId>.json`.
+[Each changed flow](#import-a-single-flow-version) gets its own Git commit.
 If a child cannot be imported, dependent flows are skipped. Independent flows may still be imported.
 
 ### Batch results
@@ -234,6 +236,11 @@ For example, a batch can return the following response when one external child i
 
 If the target branch changes incompatibly during import, the service returns HTTP 409 with
 `TARGET_BRANCH_CHANGED`, unless a Git write outcome is unknown (502).
+An HTTP 409 response can have `status` set to `partially_succeeded` or `failed`.
+
+After flow processing starts, HTTP 409, 422, and 502 responses include the batch response fields
+`provider`, `repository`, `branchName`, `status`, and `results`, along with top-level `code` and `message` fields.
+
 The results identify each flow by its repository-relative `path` and are sorted by path.
 
 | Flow status | Meaning |
@@ -253,7 +260,8 @@ version, then retry.
 ### Request errors
 
 Errors before flow processing return a JSON object with `code` and `message`. Invalid archive entries may include
-`entryPath`, and archive size errors include `limit` and `max`.
+`entryPath`. Size limit errors include `limit` (`archive_size` or `flow_size`) and `max` in bytes.
+An error for an oversized flow also identifies the offending ZIP entry in `entryPath`.
 
 | HTTP status | Error code | Meaning |
 | --- | --- | --- |
@@ -261,6 +269,6 @@ Errors before flow processing return a JSON object with `code` and `message`. In
 | 401 | `UNAUTHENTICATED` | Provide the service token. |
 | 403 | `IMPORT_FORBIDDEN` | Check Git permissions and repository rules. |
 | 404 | `REPOSITORY_NOT_FOUND`, `TARGET_BRANCH_NOT_FOUND` | Check the configured repository and namespace branch. |
-| 413 | `ARCHIVE_LIMIT_EXCEEDED` | Reduce the uploaded ZIP size or multipart overhead to fit both size limits. |
+| 413 | `ARCHIVE_LIMIT_EXCEEDED` | Reduce the uploaded ZIP size, multipart overhead, or uncompressed flow size according to `limit`. |
 | 422 | `INVALID_FLOW_DEPENDENCIES` | Remove cyclic dependencies from the archive. |
 | 502 | `PROVIDER_AUTHENTICATION_FAILED`, `PROVIDER_ERROR` | Check Git credentials or provider availability. |

@@ -72,7 +72,7 @@ func TestReadBatchArchiveSelectsFlows(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			archive := makeBatchZIP(t, tt.entries...)
-			flows, err := readBatchArchive(t.Context(), archive, tt.root, len(archive))
+			flows, err := readBatchArchive(t.Context(), archive, tt.root, len(archive), entity.DefaultBatchFlowSize)
 			if err != nil {
 				t.Fatalf("readBatchArchive(%q): %v", tt.root, err)
 			}
@@ -86,7 +86,7 @@ func TestReadBatchArchiveSelectsFlows(t *testing.T) {
 			if len(flows) == 0 {
 				t.Fatal("expected parent flow to be available for rereading")
 			}
-			parent, err := readBatchFlow(t.Context(), flows[0].entry)
+			parent, err := readBatchFlow(t.Context(), flows[0].entry, entity.DefaultBatchFlowSize)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -124,7 +124,7 @@ func TestReadBatchArchiveRejectsInvalidEntryPaths(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			archive := makeBatchZIP(t, batchZIPEntry{name: tt.path, content: `{}`})
-			flows, err := readBatchArchive(t.Context(), archive, tt.root, len(archive))
+			flows, err := readBatchArchive(t.Context(), archive, tt.root, len(archive), entity.DefaultBatchFlowSize)
 			assertArchiveEntryError(t, flows, err, entity.ErrInvalidArchive, tt.path)
 		})
 	}
@@ -187,7 +187,7 @@ func TestReadBatchArchiveRejectsDuplicateAndUnsupportedEntries(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			archive := makeBatchZIP(t, tt.entries...)
-			flows, err := readBatchArchive(t.Context(), archive, tt.root, len(archive))
+			flows, err := readBatchArchive(t.Context(), archive, tt.root, len(archive), entity.DefaultBatchFlowSize)
 			assertArchiveEntryError(t, flows, err, entity.ErrInvalidArchive, tt.path)
 		})
 	}
@@ -204,7 +204,7 @@ func TestReadBatchArchiveAcceptsStoredAndDeflatedDirectories(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			archive := makeDirectoryArchive(t, tt.entry)
-			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive))
+			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive), entity.DefaultBatchFlowSize)
 			const wantPath = "nifi/versioned-flows/bucket/flow.json"
 			if err != nil || len(flows) != 1 || flows[0].path != wantPath {
 				t.Errorf("readBatchArchive() = %v, %v; want one flow at %q, nil", flows, err, wantPath)
@@ -241,7 +241,7 @@ func TestReadBatchArchiveRejectsInvalidDirectories(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			archive := makeDirectoryArchive(t, tt.entry)
-			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive))
+			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive), entity.DefaultBatchFlowSize)
 			assertArchiveEntryError(t, flows, err, entity.ErrInvalidArchive, path)
 		})
 	}
@@ -259,7 +259,7 @@ func TestReadBatchArchiveRejectsCorruptDirectoryLocalHeader(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			archive := makeBatchZIP(t, rawBatchZIPEntry(path, "", 0), batchZIPEntry{name: "bucket/flow.json", content: `{}`})
 			tt.damage(archive)
-			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive))
+			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive), entity.DefaultBatchFlowSize)
 			assertArchiveEntryError(t, flows, err, entity.ErrInvalidArchive, path)
 		})
 	}
@@ -319,7 +319,7 @@ func TestReadBatchArchiveRejectsInvalidFlowContent(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			archive := makeBatchZIP(t, batchZIPEntry{name: "bucket/valid.json", content: `{}`}, batchZIPEntry{name: path, content: tt.content})
-			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive))
+			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive), entity.DefaultBatchFlowSize)
 			assertArchiveEntryError(t, flows, err, tt.cause, path)
 		})
 	}
@@ -347,7 +347,7 @@ func TestReadBatchArchiveRejectsCorruptEntries(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			archive := makeBatchZIP(t, tt.entry)
-			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive))
+			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive), entity.DefaultBatchFlowSize)
 			assertArchiveEntryError(t, flows, err, entity.ErrInvalidArchive, path)
 		})
 	}
@@ -369,7 +369,7 @@ func TestReadBatchArchiveRejectsInvalidOrEmptyArchive(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			flows, err := readBatchArchive(t.Context(), tt.archive, tt.root, 25<<20)
+			flows, err := readBatchArchive(t.Context(), tt.archive, tt.root, 25<<20, entity.DefaultBatchFlowSize)
 			var failure *entity.BatchArchiveError
 			if flows != nil || !errors.Is(err, entity.ErrInvalidArchive) || !errors.As(err, &failure) {
 				t.Fatalf("readBatchArchive(%q) = %v, %v; want nil, invalid archive error", tt.root, flows, err)
@@ -383,12 +383,12 @@ func TestReadBatchArchiveRejectsInvalidOrEmptyArchive(t *testing.T) {
 
 func TestReadBatchArchiveSizeLimit(t *testing.T) {
 	archive := makeBatchZIP(t, batchZIPEntry{name: "bucket/flow.json", content: `{}`})
-	flows, err := readBatchArchive(t.Context(), archive, "/", len(archive))
+	flows, err := readBatchArchive(t.Context(), archive, "/", len(archive), entity.DefaultBatchFlowSize)
 	if err != nil || len(flows) != 1 {
 		t.Fatalf("readBatchArchive() at size limit = %v, %v; want one flow, nil", flows, err)
 	}
 	maxSize := len(archive) - 1
-	flows, err = readBatchArchive(t.Context(), archive, "/", maxSize)
+	flows, err = readBatchArchive(t.Context(), archive, "/", maxSize, entity.DefaultBatchFlowSize)
 	var failure *entity.BatchArchiveError
 	if flows != nil || !errors.Is(err, entity.ErrArchiveLimitExceeded) || !errors.As(err, &failure) {
 		t.Fatalf("readBatchArchive() above size limit = %v, %v; want nil, archive limit error", flows, err)
@@ -398,7 +398,104 @@ func TestReadBatchArchiveSizeLimit(t *testing.T) {
 	}
 }
 
-func TestReadBatchArchiveUsesOnlyZIPSizeLimit(t *testing.T) {
+func TestReadBatchArchiveAcceptsFlowsAtUncompressedSizeLimit(t *testing.T) {
+	const limit = 1024
+	content := "{}" + strings.Repeat(" ", limit-2)
+	archive := makeBatchZIP(t,
+		batchZIPEntry{name: "flows/bucket/deflated.json", content: content},
+		rawBatchZIPEntry("flows/bucket/stored.json", content, crc32.ChecksumIEEE([]byte(content))),
+		batchZIPEntry{name: "outside.txt", content: content + " "},
+	)
+	flows, err := readBatchArchive(t.Context(), archive, "flows", len(archive), limit)
+	if err != nil || len(flows) != 2 {
+		t.Fatalf("readBatchArchive() = %d flows, %v; want 2 flows, nil", len(flows), err)
+	}
+	for _, flow := range flows {
+		data, err := readArchiveEntry(t.Context(), flow.entry, limit)
+		if err != nil || string(data) != content {
+			t.Errorf("readArchiveEntry(%q) = %q, %v; want %q, nil", flow.entry.Name, data, err, content)
+		}
+	}
+}
+
+func TestReadBatchArchiveRejectsOversizedFlow(t *testing.T) {
+	const (
+		limit = 1024
+		path  = "bucket/oversized.json"
+	)
+	content := "{}" + strings.Repeat(" ", limit-1)
+	for _, tt := range []struct {
+		name  string
+		entry batchZIPEntry
+	}{
+		{"deflated", batchZIPEntry{name: path, content: content}},
+		{"stored", rawBatchZIPEntry(path, content, crc32.ChecksumIEEE([]byte(content)))},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			archive := makeBatchZIP(t, batchZIPEntry{name: "bucket/valid.json", content: `{}`}, tt.entry)
+			flows, err := readBatchArchive(t.Context(), archive, "/", len(archive), limit)
+			assertArchiveEntryError(t, flows, err, entity.ErrArchiveLimitExceeded, path)
+			var failure *entity.BatchArchiveError
+			if !errors.As(err, &failure) {
+				t.Fatalf("readBatchArchive() error = %v, want BatchArchiveError", err)
+			}
+			if failure.Limit != "flow_size" || failure.Max != limit {
+				t.Errorf("archive error limit = %q, max = %d; want flow_size, %d", failure.Limit, failure.Max, limit)
+			}
+		})
+	}
+}
+
+func TestReadBatchArchiveRejectsFlowAboveDefaultSizeLimit(t *testing.T) {
+	const (
+		limit = 64 << 20
+		path  = "bucket/oversized.json"
+	)
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	entry, err := writer.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(entry, `{}`); err != nil {
+		t.Fatal(err)
+	}
+	chunk := strings.Repeat(" ", 1<<20)
+	for remaining := limit - 1; remaining > 0; {
+		size := min(remaining, len(chunk))
+		if _, err := io.WriteString(entry, chunk[:size]); err != nil {
+			t.Fatal(err)
+		}
+		remaining -= size
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if archive.Len() > 25<<20 {
+		t.Fatalf("ZIP size = %d bytes, want at most 25 MiB", archive.Len())
+	}
+	flows, err := readBatchArchive(t.Context(), archive.Bytes(), "/", 25<<20, entity.DefaultBatchFlowSize)
+	assertArchiveEntryError(t, flows, err, entity.ErrArchiveLimitExceeded, path)
+	var failure *entity.BatchArchiveError
+	if !errors.As(err, &failure) || failure.Limit != "flow_size" || failure.Max != limit {
+		t.Errorf("flow size limit error = %+v, want flow_size with max %d", failure, limit)
+	}
+}
+
+func TestReadBatchArchiveRejectsUnderreportedFlowSize(t *testing.T) {
+	const (
+		limit = 1024
+		path  = "bucket/oversized.json"
+	)
+	content := "{}" + strings.Repeat(" ", limit-1)
+	entry := rawBatchZIPEntry(path, content, crc32.ChecksumIEEE([]byte(content)))
+	entry.raw.UncompressedSize64 = limit
+	archive := makeBatchZIP(t, entry)
+	flows, err := readBatchArchive(t.Context(), archive, "/", len(archive), limit)
+	assertArchiveEntryError(t, flows, err, entity.ErrInvalidArchive, path)
+}
+
+func TestReadBatchArchiveAcceptsManyFlowsWithinPerFlowLimit(t *testing.T) {
 	entries := make([]batchZIPEntry, 501)
 	for i := range entries {
 		entries[i] = batchZIPEntry{name: fmt.Sprintf("bucket/flow-%d.json", i), content: `{}`}
@@ -408,7 +505,7 @@ func TestReadBatchArchiveUsesOnlyZIPSizeLimit(t *testing.T) {
 		entries[i].content = largeJSON
 	}
 	archive := makeBatchZIP(t, entries...)
-	flows, err := readBatchArchive(t.Context(), archive, "/", 25<<20)
+	flows, err := readBatchArchive(t.Context(), archive, "/", 25<<20, entity.DefaultBatchFlowSize)
 	if err != nil || len(flows) != 501 {
 		t.Fatalf("readBatchArchive() = %d flows, %v; want 501 flows, nil", len(flows), err)
 	}
@@ -418,7 +515,7 @@ func TestReadBatchArchiveStopsOnCancellation(t *testing.T) {
 	archive := makeBatchZIP(t, batchZIPEntry{name: "bucket/flow.json", content: `{}`})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	flows, err := readBatchArchive(ctx, archive, "/", len(archive))
+	flows, err := readBatchArchive(ctx, archive, "/", len(archive), entity.DefaultBatchFlowSize)
 	if flows != nil || !errors.Is(err, context.Canceled) {
 		t.Errorf("readBatchArchive() with canceled context = %v, %v; want nil, context.Canceled", flows, err)
 	}

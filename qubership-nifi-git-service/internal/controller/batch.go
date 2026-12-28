@@ -26,10 +26,13 @@ const (
 	batchImportTimeout = 15 * time.Minute
 )
 
-// RegisterBatchRoutes registers the authenticated batch import endpoint and its request-body limit.
-func RegisterBatchRoutes(app *fiber.App, flows service.Flows, serviceToken, archiveRoot string, maxArchiveSize int) error {
+// RegisterBatchRoutes registers the authenticated batch import endpoint and its archive and flow size limits.
+func RegisterBatchRoutes(app *fiber.App, flows service.Flows, serviceToken, archiveRoot string, maxArchiveSize, maxFlowSize int) error {
 	if maxArchiveSize <= 0 || maxArchiveSize > entity.MaxBatchArchiveSize {
 		return fmt.Errorf("BATCH_ARCHIVE_SIZE must be between 1 and %d bytes", entity.MaxBatchArchiveSize)
+	}
+	if maxFlowSize <= 0 || maxFlowSize > entity.MaxBatchFlowSize {
+		return fmt.Errorf("BATCH_FLOW_SIZE must be between 1 and %d bytes", entity.MaxBatchFlowSize)
 	}
 	server := app.Server()
 	server.DisablePreParseMultipartForm = true
@@ -88,7 +91,7 @@ func RegisterBatchRoutes(app *fiber.App, flows service.Flows, serviceToken, arch
 		}
 		return requestConfig
 	}
-	app.Post(batchImportRoute, importBatch(flows, serviceToken, archiveRoot, maxArchiveSize))
+	app.Post(batchImportRoute, importBatch(flows, serviceToken, archiveRoot, maxArchiveSize, maxFlowSize))
 	return nil
 }
 
@@ -102,7 +105,7 @@ func matchesBatchPath(path string, config fiber.Config) bool {
 	return strings.EqualFold(path, batchImportRoute)
 }
 
-func importBatch(flows service.Flows, serviceToken, archiveRoot string, maxArchiveSize int) fiber.Handler {
+func importBatch(flows service.Flows, serviceToken, archiveRoot string, maxArchiveSize, maxFlowSize int) fiber.Handler {
 	tokenHash := sha256.Sum256([]byte(serviceToken))
 	return func(c *fiber.Ctx) error {
 		if !validServiceToken(c, tokenHash) {
@@ -118,7 +121,7 @@ func importBatch(flows service.Flows, serviceToken, archiveRoot string, maxArchi
 		// fasthttp closes this context when the server starts shutting down.
 		stopShutdown := context.AfterFunc(c.Context(), cancel)
 		defer stopShutdown()
-		result, err := flows.ImportBatch(ctx, request, archiveRoot, maxArchiveSize)
+		result, err := flows.ImportBatch(ctx, request, archiveRoot, maxArchiveSize, maxFlowSize)
 		if err != nil {
 			return writeBatchImportError(c, err)
 		}

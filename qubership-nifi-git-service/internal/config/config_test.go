@@ -16,6 +16,7 @@ func TestLoad(t *testing.T) {
 		listenAddr  string
 		archiveRoot string
 		archiveSize string
+		flowSize    string
 		want        Settings
 	}{
 		{
@@ -24,6 +25,7 @@ func TestLoad(t *testing.T) {
 			listenAddr:  ":9090",
 			archiveRoot: "custom/flows",
 			archiveSize: "52428800",
+			flowSize:    "100663296",
 			want: Settings{
 				Provider:         "github",
 				APIURL:           "https://github.example.com/api/v3",
@@ -33,6 +35,7 @@ func TestLoad(t *testing.T) {
 				ListenAddr:       ":9090",
 				BatchArchiveRoot: "custom/flows",
 				BatchArchiveSize: 52428800,
+				BatchFlowSize:    100663296,
 			},
 		},
 		{
@@ -47,6 +50,7 @@ func TestLoad(t *testing.T) {
 				ListenAddr:       ":8080",
 				BatchArchiveRoot: "nifi/versioned-flows",
 				BatchArchiveSize: 26214400,
+				BatchFlowSize:    67108864,
 			},
 		},
 		{
@@ -54,6 +58,7 @@ func TestLoad(t *testing.T) {
 			apiURL:      "https://gitlab.example.com/api/v4",
 			archiveRoot: "/",
 			archiveSize: "1",
+			flowSize:    "1",
 			want: Settings{
 				Provider:         "gitlab",
 				APIURL:           "https://gitlab.example.com/api/v4",
@@ -63,12 +68,14 @@ func TestLoad(t *testing.T) {
 				ListenAddr:       ":8080",
 				BatchArchiveRoot: "/",
 				BatchArchiveSize: 1,
+				BatchFlowSize:    1,
 			},
 		},
 		{
-			name:        "largest archive size leaving room for multipart overhead",
+			name:        "largest archive and flow size limits",
 			apiURL:      "https://gitlab.example.com/api/v4",
 			archiveSize: strconv.Itoa(math.MaxInt - (64 << 10)),
+			flowSize:    strconv.Itoa(math.MaxInt - 1),
 			want: Settings{
 				Provider:         "gitlab",
 				APIURL:           "https://gitlab.example.com/api/v4",
@@ -78,6 +85,7 @@ func TestLoad(t *testing.T) {
 				ListenAddr:       ":8080",
 				BatchArchiveRoot: "nifi/versioned-flows",
 				BatchArchiveSize: math.MaxInt - (64 << 10),
+				BatchFlowSize:    math.MaxInt - 1,
 			},
 		},
 	}
@@ -95,6 +103,9 @@ func TestLoad(t *testing.T) {
 			}
 			if tt.archiveSize != "" {
 				t.Setenv("BATCH_ARCHIVE_SIZE", tt.archiveSize)
+			}
+			if tt.flowSize != "" {
+				t.Setenv("BATCH_FLOW_SIZE", tt.flowSize)
 			}
 			if tt.listenAddr == "" {
 				if err := os.Unsetenv("LISTEN_ADDR"); err != nil {
@@ -125,6 +136,7 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 	const tokenError = "GIT_TOKEN and SERVICE_TOKEN are required"
 	const rootError = "BATCH_ARCHIVE_ROOT must be / or a safe relative ZIP directory"
 	sizeError := fmt.Sprintf("BATCH_ARCHIVE_SIZE must be between 1 and %d bytes", math.MaxInt-(64<<10))
+	flowSizeError := fmt.Sprintf("BATCH_FLOW_SIZE must be between 1 and %d bytes", math.MaxInt-1)
 
 	tests := []struct {
 		name      string
@@ -168,6 +180,13 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 		{"archive size with units", "BATCH_ARCHIVE_SIZE", "1MiB", sizeError},
 		{"archive size overflow", "BATCH_ARCHIVE_SIZE", "999999999999999999999", sizeError},
 		{"archive size exceeds multipart-safe maximum", "BATCH_ARCHIVE_SIZE", strconv.Itoa(math.MaxInt - (64 << 10) + 1), sizeError},
+		{"empty flow size", "BATCH_FLOW_SIZE", "", flowSizeError},
+		{"zero flow size", "BATCH_FLOW_SIZE", "0", flowSizeError},
+		{"negative flow size", "BATCH_FLOW_SIZE", "-1", flowSizeError},
+		{"fractional flow size", "BATCH_FLOW_SIZE", "1.5", flowSizeError},
+		{"flow size with units", "BATCH_FLOW_SIZE", "1MiB", flowSizeError},
+		{"flow size overflow", "BATCH_FLOW_SIZE", "999999999999999999999", flowSizeError},
+		{"flow size exceeds safe maximum", "BATCH_FLOW_SIZE", strconv.Itoa(math.MaxInt), flowSizeError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -182,7 +201,7 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 
 func clearBatchArchiveEnvironment(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"BATCH_ARCHIVE_ROOT", "BATCH_ARCHIVE_SIZE"} {
+	for _, name := range []string{"BATCH_ARCHIVE_ROOT", "BATCH_ARCHIVE_SIZE", "BATCH_FLOW_SIZE"} {
 		t.Setenv(name, "")
 		if err := os.Unsetenv(name); err != nil {
 			t.Fatalf("unset %s: %v", name, err)

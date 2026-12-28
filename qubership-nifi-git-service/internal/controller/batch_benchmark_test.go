@@ -233,7 +233,7 @@ func benchmarkBatchHTTP(b *testing.B, f importFixture, steps []importStep, want 
 		git = gitprovider.NewGitLab(server.URL, "git-token")
 	}
 	app := fiber.New(fiber.Config{BodyLimit: entity.MaxFlowSize, DisableStartupMessage: true, ErrorHandler: NewAPIErrorHandler(benchmarkBatchLimit), ReadTimeout: 40 * time.Second, WriteTimeout: 40 * time.Second})
-	if err := RegisterBatchRoutes(app, service.NewFlows(f.provider, f.repository, git), "service-token", testArchiveRoot, benchmarkBatchLimit); err != nil {
+	if err := RegisterBatchRoutes(app, service.NewFlows(f.provider, f.repository, git), "service-token", testArchiveRoot, benchmarkBatchLimit, entity.DefaultBatchFlowSize); err != nil {
 		b.Fatal(err)
 	}
 	address := listenBatch(b, app)

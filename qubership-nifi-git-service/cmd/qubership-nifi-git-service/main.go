@@ -60,7 +60,7 @@ func run() error {
 	controller.RegisterBranchRoutes(app, service.NewBranches(cfg.Provider, cfg.Repository, git), cfg.ServiceToken)
 	flows := service.NewFlows(cfg.Provider, cfg.Repository, git)
 	controller.RegisterFlowRoutes(app, flows, cfg.ServiceToken)
-	if err := controller.RegisterBatchRoutes(app, flows, cfg.ServiceToken, cfg.BatchArchiveRoot, cfg.BatchArchiveSize); err != nil {
+	if err := controller.RegisterBatchRoutes(app, flows, cfg.ServiceToken, cfg.BatchArchiveRoot, cfg.BatchArchiveSize, cfg.BatchFlowSize); err != nil {
 		return err
 	}
 

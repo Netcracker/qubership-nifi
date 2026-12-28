@@ -22,6 +22,7 @@ type Settings struct {
 	ListenAddr       string
 	BatchArchiveRoot string
 	BatchArchiveSize int
+	BatchFlowSize    int
 }
 
 // Load reads and validates settings from environment variables, using defaults for optional settings.
@@ -63,6 +64,13 @@ func Load() (Settings, error) {
 		cfg.BatchArchiveSize, err = strconv.Atoi(size)
 		if err != nil || cfg.BatchArchiveSize <= 0 || cfg.BatchArchiveSize > entity.MaxBatchArchiveSize {
 			return Settings{}, fmt.Errorf("BATCH_ARCHIVE_SIZE must be between 1 and %d bytes", entity.MaxBatchArchiveSize)
+		}
+	}
+	cfg.BatchFlowSize = entity.DefaultBatchFlowSize
+	if size, present := os.LookupEnv("BATCH_FLOW_SIZE"); present {
+		cfg.BatchFlowSize, err = strconv.Atoi(size)
+		if err != nil || cfg.BatchFlowSize <= 0 || cfg.BatchFlowSize > entity.MaxBatchFlowSize {
+			return Settings{}, fmt.Errorf("BATCH_FLOW_SIZE must be between 1 and %d bytes", entity.MaxBatchFlowSize)
 		}
 	}
 	return cfg, nil

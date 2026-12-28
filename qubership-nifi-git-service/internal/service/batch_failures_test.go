@@ -342,7 +342,7 @@ func TestImportBatchStopsWhenContextCanceledDuringWrite(t *testing.T) {
 		{call: "branch " + sharedBranch, sha: initialHead},
 		{call: "write " + sharedBranch + " " + batchBillingPath, err: context.Canceled, after: cancel},
 	})
-	got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(ctx, entity.BatchImportRequest{Namespace: "dev", Archive: archive}, "/", len(archive))
+	got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(ctx, entity.BatchImportRequest{Namespace: "dev", Archive: archive}, "/", len(archive), entity.DefaultBatchFlowSize)
 	want := batchTestResponse(entity.BatchStatusUnknown, "PROVIDER_ERROR", "One or more Git writes could not be confirmed.", []entity.BatchFlowResult{
 		batchTestFailure(batchBillingPath, entity.BatchFlowStatusUnknown, "PROVIDER_ERROR", "The import operation was canceled."),
 		batchTestFailure(sharedParentPath, entity.BatchFlowStatusSkipped, "PROVIDER_ERROR", "The import operation was canceled."),
@@ -402,7 +402,7 @@ func dependencyFailureArchive(t *testing.T, independent bool) []byte {
 }
 
 func runTestBatch(t *testing.T, git *sharedImportGit, archive []byte) (entity.BatchImportResponse, error) {
-	return NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), entity.BatchImportRequest{Namespace: "dev", Archive: archive}, "/", len(archive))
+	return NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), entity.BatchImportRequest{Namespace: "dev", Archive: archive}, "/", len(archive), entity.DefaultBatchFlowSize)
 }
 
 func batchTestResponse(status entity.BatchStatus, code, message string, results []entity.BatchFlowResult) entity.BatchImportResponse {
