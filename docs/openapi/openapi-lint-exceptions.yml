@@ -1,4 +1,4 @@
-# Baseline for the existing Spectral warnings in the generated NiFi 2.12.0 OpenAPI spec.
+# Spectral warnings accepted in the generated Apache NiFi OpenAPI spec.
 exceptions:
   - nifiVersion: 2.12.0
     linter: spectral
@@ -64,13 +64,13 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/connectors/{connectorId}/flow/process-groups/{processGroupId}/controller-services', get, security,
-               '0', 'Read - /connectors/{uuid}']
+          '0', 'Read - /connectors/{uuid}']
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/connectors/{connectorId}/flow/process-groups/{processGroupId}/parameter-context', get, security, '0',
-               'Read - /connectors/{uuid}']
+          'Read - /connectors/{uuid}']
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -155,7 +155,7 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/connectors/{id}/configuration-steps/{configurationStepName}/property-groups/{propertyGroupName}/properties/{propertyName}/allowable-values',
-               get, security, '0', 'Read - /connectors/{uuid}']
+          get, security, '0', 'Read - /connectors/{uuid}']
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -179,13 +179,13 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/connectors/{id}/configuration-steps/{configurationStepName}/verify-config/{requestId}', delete, security,
-               '0', Only the user that submitted the request can remove it]
+          '0', Only the user that submitted the request can remove it]
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/connectors/{id}/configuration-steps/{configurationStepName}/verify-config/{requestId}', get, security,
-               '0', Only the user that submitted the request can get it]
+          '0', Only the user that submitted the request can get it]
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -206,7 +206,7 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/connectors/{id}/controller-services/{controllerServiceId}/state/clear-requests', post, security, '0',
-               'Write - /connectors/{uuid}']
+          'Write - /connectors/{uuid}']
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -286,7 +286,7 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/connectors/{id}/remote-process-groups/{remoteProcessGroupId}/status/history', get, security, '0',
-               'Read - /connectors/{uuid}']
+          'Read - /connectors/{uuid}']
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -547,24 +547,18 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/controller/flow-analysis-rules/{id}/config/verification-requests/{requestId}', delete, security, '0',
-               Only the user that submitted the request can remove it]
+          Only the user that submitted the request can remove it]
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/controller/flow-analysis-rules/{id}/config/verification-requests/{requestId}', get, security, '0',
-               Only the user that submitted the request can get it]
+          Only the user that submitted the request can get it]
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/controller/flow-analysis-rules/{id}/descriptors', get, security, '0', 'Read - /flow-analysis-rules/{uuid}']
-        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
-        reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
-      - severity: warning
-        code: oas3-operation-security-defined
-        path: [paths, '/controller/flow-analysis-rules/{id}/run-status', put, security, '0', 'Write - /flow-analysis-rules/{uuid}
-            or  or /operation/flow-analysis-rules/{uuid}']
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -681,7 +675,7 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/controller/registry-clients/{id}/config/verification-requests/{requestId}', delete, security, '0',
-               Only the user that submitted the request can remove it]
+          Only the user that submitted the request can remove it]
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -749,7 +743,7 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/data-transfer/input-ports/{portId}/transactions/{transactionId}/flow-files', post, security, '0',
-               'Write - /data-transfer/input-ports/{uuid}']
+          'Write - /data-transfer/input-ports/{uuid}']
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -766,7 +760,7 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/data-transfer/output-ports/{portId}/transactions/{transactionId}/flow-files', get, security, '0',
-               'Write - /data-transfer/output-ports/{uuid}']
+          'Write - /data-transfer/output-ports/{uuid}']
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -1088,7 +1082,7 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/flow/registries/{registry-id}/branches/{branch-id-a}/buckets/{bucket-id-a}/flows/{flow-id-a}/{version-a}/diff/branches/{branch-id-b}/buckets/{bucket-id-b}/flows/{flow-id-b}/{version-b}',
-               get, security, '0', Read - /flow]
+          get, security, '0', Read - /flow]
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -1579,12 +1573,6 @@ exceptions:
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
         code: oas3-operation-security-defined
-        path: [paths, '/parameter-providers/{id}/parameters/fetch-requests', post, security, '0', 'Write - /parameter-providers/{uuid}
-            or  or /operation/parameter-providers/{uuid}']
-        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
-        reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
-      - severity: warning
-        code: oas3-operation-security-defined
         path: [paths, '/parameter-providers/{id}/references', get, security, '0', 'Read - /parameter-providers/{uuid}']
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
@@ -1606,18 +1594,6 @@ exceptions:
       - severity: warning
         code: oas3-operation-security-defined
         path: [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, '1', 'Write - /parameter-providers/{parameterProviderId}']
-        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
-        reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
-      - severity: warning
-        code: oas3-operation-security-defined
-        path: [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, '2', Read - for every
-            component that is affected by the update]
-        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
-        reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
-      - severity: warning
-        code: oas3-operation-security-defined
-        path: [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, '3', Write - for every
-            component that is affected by the update]
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
@@ -2331,11 +2307,6 @@ exceptions:
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
       - severity: warning
         code: oas3-operation-security-defined
-        path: [paths, '/reporting-tasks/{id}/run-status', put, security, '0', 'Write - /reporting-tasks/{uuid} or  or /operation/reporting-tasks/{uuid}']
-        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
-        reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
-      - severity: warning
-        code: oas3-operation-security-defined
         path: [paths, '/reporting-tasks/{id}/state', get, security, '0', 'Write - /reporting-tasks/{uuid}']
         message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
@@ -2722,3 +2693,81 @@ exceptions:
         path: [paths, '/versions/active-requests/{id}', delete, responses]
         message: Operation must have at least one "2xx" or "3xx" response.
         reason: Existing Spectral warning in the Apache NiFi 2.12.0 OpenAPI spec.
+  - nifiVersion: 2.13.0
+    linter: spectral
+    ruleset: default-openapi-3-0
+    issues:
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/connectors/{id}/process-groups/{processGroupId}', get, security, '0', 'Read - /connectors/{uuid}']
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/connectors/{id}/process-groups/{processGroupId}/download', get, security, '0', 'Read - /connectors/{uuid}']
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/connectors/{id}/process-groups/{processGroupId}/download', get, security, '1', 'Write - /connectors/{uuid}
+            - Only required when includeComponentState is true']
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/controller/flow-analysis-rules/{id}/run-status', put, security, '0', 'Write - /flow-analysis-rules/{uuid}
+            or /operation/flow-analysis-rules/{uuid}']
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/flow/process-groups/{id}/sources', put, security, '0', Read - /flow]
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/flow/process-groups/{id}/sources', put, security, '1', 'Write - /{component-type}/{uuid} or /operation/{component-type}/{uuid}
+            - For every source component being stopped']
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/parameter-providers/{id}/parameters/fetch-requests', post, security, '0', 'Write - /parameter-providers/{uuid}
+            or /operation/parameter-providers/{uuid}']
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, '2', Write - /parameter-contexts
+            - when applying creates a new Parameter Context]
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, '3', Read - for every
+            Parameter Context that is affected by the update]
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, '4', Write - for every
+            Parameter Context that is affected by the update]
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, '5', Read - for every
+            component that is affected by the update]
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, '6', Write - for every
+            component that is affected by the update]
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.
+      - severity: warning
+        code: oas3-operation-security-defined
+        path: [paths, '/reporting-tasks/{id}/run-status', put, security, '0', 'Write - /reporting-tasks/{uuid} or /operation/reporting-tasks/{uuid}']
+        message: Operation "security" values must match a scheme defined in the "components.securitySchemes" object.
+        reason: NiFi uses security scheme names to describe access policies in the generated spec.

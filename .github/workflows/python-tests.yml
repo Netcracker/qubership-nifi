@@ -13,6 +13,8 @@ on:
     paths:
       - 'agent-packages/adapt-nifi-flows-to-2-x/.apm/skills/adapt-nifi-flows-to-2-x/scripts/**'
       - 'agent-packages/adapt-nifi-flows-to-2-x/.apm/skills/adapt-nifi-flows-to-2-x/tests/**'
+      - 'agent-packages/migrate-to-routed-http-request/.apm/skills/migrate-to-routed-http-request/scripts/**'
+      - 'agent-packages/migrate-to-routed-http-request/.apm/skills/migrate-to-routed-http-request/tests/**'
       - 'agent-packages/nifi-development-kit/.apm/skills/nifi-flow-builder/scripts/**'
       - 'agent-packages/nifi-development-kit/.apm/skills/nifi-flow-builder/tests/**'
       - 'agent-packages/qubership-nifi-lint-hook/.apm/hooks/**'
@@ -45,6 +47,8 @@ jobs:
             relevant:
               - 'agent-packages/adapt-nifi-flows-to-2-x/.apm/skills/adapt-nifi-flows-to-2-x/scripts/**'
               - 'agent-packages/adapt-nifi-flows-to-2-x/.apm/skills/adapt-nifi-flows-to-2-x/tests/**'
+              - 'agent-packages/migrate-to-routed-http-request/.apm/skills/migrate-to-routed-http-request/scripts/**'
+              - 'agent-packages/migrate-to-routed-http-request/.apm/skills/migrate-to-routed-http-request/tests/**'
               - 'agent-packages/nifi-development-kit/.apm/skills/nifi-flow-builder/scripts/**'
               - 'agent-packages/nifi-development-kit/.apm/skills/nifi-flow-builder/tests/**'
               - 'agent-packages/qubership-nifi-lint-hook/.apm/hooks/**'
@@ -81,6 +85,12 @@ jobs:
       - name: Run pytest
         run: python3 -m pytest agent-packages/adapt-nifi-flows-to-2-x/.apm/skills/adapt-nifi-flows-to-2-x/tests --junitxml=pytest-results-adapt-nifi-flows-to-2-x.xml
 
+      - name: Test HTTP request migration
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 -m pytest agent-packages/migrate-to-routed-http-request/.apm/skills/migrate-to-routed-http-request/tests
+          --junitxml=pytest-results-migrate-to-routed-http-request.xml
+
       - name: Install nifi-flow-builder dependencies
         if: ${{ !cancelled() }}
         run: python3 -m pip install --require-hashes -r agent-packages/nifi-development-kit/.apm/skills/nifi-flow-builder/tests/requirements-test.txt
@@ -110,6 +120,7 @@ jobs:
           name: python-test-results
           path: |
             pytest-results-adapt-nifi-flows-to-2-x.xml
+            pytest-results-migrate-to-routed-http-request.xml
             pytest-results-nifi-flow-builder.xml
             pytest-results-api-usage-collector.xml
           retention-days: 2

@@ -3,6 +3,9 @@ paths:
     ignore:
       - 'shellcheck reported issue in this script: SC2086:info.+'
       - 'shellcheck reported issue in this script: SC2002:style.+'
+      # Remove these exceptions when actionlint supports GitHub's $/ syntax.
+      - '^specifying action "\$/\.github/actions/[\w.-]+" in invalid format because ref is missing\.'
+      - '^reusable workflow call "\$/\.github/workflows/[\w.-]+\.ya?ml" at "uses" is not following the format '
   workflows-templates/**/*.{yml,yaml}:
     ignore:
       - 'shellcheck reported issue in this script: SC2086:info.+'

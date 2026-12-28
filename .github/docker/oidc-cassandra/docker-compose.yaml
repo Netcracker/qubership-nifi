@@ -130,7 +130,7 @@ services:
       timeout: 3s
       retries: 12
   keycloak:
-    image: keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    image: keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
     group_add:
       - "${AUTOTEST_GID}"
     hostname: keycloak
@@ -193,7 +193,7 @@ services:
       timeout: 5s
       retries: 12
   redis:
-    image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+    image: redis:8.12.2@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71
     ports:
       - "127.0.0.1:26379:6379"
     container_name: redis
@@ -210,7 +210,7 @@ services:
       timeout: 5s
       retries: 12
   cassandra:
-    image: cassandra:5.0.9@sha256:2f273c245a9252da83fae68a926036c4ed7988c69a847c7b6e73e8f802eada31
+    image: cassandra:5.0.9@sha256:f65a731d1f9cb554205ef5af05ee62b7607076b4b63e4606f52319e84b53db6f
     ports:
       - "127.0.0.1:7000:7000"
       - "127.0.0.1:9042:9042"

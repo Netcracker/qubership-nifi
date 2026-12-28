@@ -35,7 +35,7 @@ runs:
         get_flow_json_version_error
     - name: Creating a test process group
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_Check_Config_Restore_Create_PG.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -68,7 +68,7 @@ runs:
     - name: Checking that the version has been restored and the created process group does not exist
       if: ${{ inputs.success-scenario == 'true' }}
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_Check_Config_Restore_Check_PG_Not_Exists.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
@@ -81,7 +81,7 @@ runs:
     - name: Checking that the version has been restored and the created process group exists
       if: ${{ inputs.success-scenario == 'false' }}
       continue-on-error: true
-      uses: ./.github/actions/run-newman-tests
+      uses: $/.github/actions/run-newman-tests
       with:
         collection-name: 'NiFi_Check_Config_Restore_Check_PG_Exists.postman_collection.json'
         env-name: 'NiFi_AT_TLS.json.postman_environment'
