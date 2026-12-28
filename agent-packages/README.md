@@ -53,6 +53,17 @@ See the
 [`adapt-nifi-flows-to-2-x` workflow](adapt-nifi-flows-to-2-x/.apm/skills/adapt-nifi-flows-to-2-x/SKILL.md)
 for the complete migration procedure and the manual review points.
 
+### `migrate-to-routed-http-request`
+
+Migrate standard `HandleHttpRequest` processors in exported flows to `HandleRoutedHttpRequest`.
+The skill uses the existing root `StandardHttpRouterService` named `DefaultStandardHttpRouterService`.
+It previews route conflicts and listener settings before writing changes.
+
+Use Python 3.10 or later and a directory of flow exports. The optional read-only NiFi check uses
+`requests-pkcs12` and client certificates.
+
+See the [HTTP migration workflow](migrate-to-routed-http-request/.apm/skills/migrate-to-routed-http-request/SKILL.md).
+
 ### `qubership-nifi-linters`
 
 Provides the `/lint <module-path>` prompt, which runs codespell, checkstyle, markdownlint,
@@ -164,7 +175,7 @@ for the full workflow and its reference files.
 
 ### `qubership-nifi-docs-maintenance`
 
-Provides the `update-project-documentation` skill: keeps `README.md`,
+The `update-project-documentation` skill keeps `README.md`,
 `docs/user-guide.md`, `docs/administrator-guide.md`, and
 `docs/installation-guide.md` in sync after a significant change, such as an
 environment variable added, removed, or changed, a new NiFi Processor,
@@ -186,6 +197,11 @@ variable, NiFi component, or tool/child module is added, removed, or changed.
 See the
 [`update-project-documentation` skill](qubership-nifi-docs-maintenance/.apm/skills/update-project-documentation/SKILL.md)
 for the full workflow.
+
+Use the
+[`nifi-openapi-upgrade-notes` skill](qubership-nifi-docs-maintenance/.apm/skills/nifi-openapi-upgrade-notes/SKILL.md)
+to draft grouped Markdown upgrade notes from an OpenAPI spec check run. The skill verifies the reported findings
+against both specs and lists each affected operation by HTTP method and path.
 
 ### `qubership-nifi-troubleshooting`
 

@@ -79,8 +79,9 @@ Inputs for the "Get versions" step:
 - Target NiFi version: ${NIFI_VERSION}
 - SHA256 hash: ${NIFI_DIGEST}
 
-This run is non-interactive in GitHub Actions, and nobody can answer questions. Follow these rules:
-- Do not ask questions. Where the skill tells you to ask the user, make no change and record the item in the report.
+This run is non-interactive in GitHub Actions. Follow these rules:
+- Follow the skill's CI instructions. If the skill requires a user decision and gives no CI procedure for it,
+    defer the affected change and record the decision needed under "Tasks for the reviewer".
 - In the "Generate releases notes" step, use ${QUBERSHIP_NIFI_VERSION} as the planned qubership-nifi release version.
 - Do not run git commit or git push, and do not create branches or pull requests. Leave the changes in the working tree.
 - Docker is not available in this run. Do not run docker: the workflow has already prepared the data that needs it.
@@ -96,8 +97,8 @@ When you finish, write the final report in GitHub-flavored Markdown to ${REPORT_
 The report becomes the pull request description. Start it with a one-paragraph summary, then include:
 - every Migration Guidance item classified as applied, not applicable, or user action required, as the "Migration
     guidance" step requires;
-- a "Tasks for the reviewer" section with the deleted properties from the "Resolve display-name renames" step,
-    by section, for the reviewer to check, and every item that needs user action.
+- a "Tasks for the reviewer" section with the review requested by the "Update dev scripts" step and every other
+    item that needs user action.
 Do not list the changed files or their line counts: the pull request already shows them.
 Keep the report short: the summary is at most three sentences, and each item is one line. Give the result, not the
 process: do not describe the steps you ran, quote command output, or restate the skill. Leave out a section that has

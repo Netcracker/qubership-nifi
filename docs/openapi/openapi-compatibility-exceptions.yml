@@ -1,2 +1,93 @@
 # Add only breaking changes that have been reviewed and accepted.
-exceptions: []
+exceptions:
+  - previousNifiVersion: 2.12.0
+    currentNifiVersion: 2.13.0
+    changes:
+      - method: put
+        path: /nifi-api/controller/flow-analysis-rules/*/run-status
+        action: add
+        scope: root
+        currentDeclarationJsonPaths:
+          - [paths, '/controller/flow-analysis-rules/{id}/run-status', put, security, 0, 'Write - /flow-analysis-rules/{uuid}
+              or /operation/flow-analysis-rules/{uuid}']
+        currentValueHash: 1239eb4a8416af46c0448426b51771f5
+        reason: NiFi removed a duplicate "or" from the description of the same two write permissions.
+      - method: post
+        path: /nifi-api/parameter-providers/*/parameters/fetch-requests
+        action: add
+        scope: root
+        currentDeclarationJsonPaths:
+          - [paths, '/parameter-providers/{id}/parameters/fetch-requests', post, security, 0, 'Write - /parameter-providers/{uuid}
+              or /operation/parameter-providers/{uuid}']
+        currentValueHash: 1239eb4a8416af46c0448426b51771f5
+        reason: NiFi removed a duplicate "or" from the description of the same two write permissions.
+      - method: post
+        path: /nifi-api/parameter-providers/*/apply-parameters-requests
+        action: add
+        scope: root
+        currentDeclarationJsonPaths:
+          - [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, 2, Write - /parameter-contexts
+              - when applying creates a new Parameter Context]
+        currentValueHash: 1239eb4a8416af46c0448426b51771f5
+        reason: NiFi documents the write permission needed to create a parameter context during an update.
+      - method: post
+        path: /nifi-api/parameter-providers/*/apply-parameters-requests
+        action: add
+        scope: root
+        currentDeclarationJsonPaths:
+          - [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, 3, Read - for every Parameter
+              Context that is affected by the update]
+        currentValueHash: 1239eb4a8416af46c0448426b51771f5
+        reason: NiFi documents the read permission needed for each affected parameter context.
+      - method: put
+        path: /nifi-api/reporting-tasks/*/run-status
+        action: add
+        scope: root
+        currentDeclarationJsonPaths:
+          - [paths, '/reporting-tasks/{id}/run-status', put, security, 0, 'Write - /reporting-tasks/{uuid} or /operation/reporting-tasks/{uuid}']
+        currentValueHash: 1239eb4a8416af46c0448426b51771f5
+        reason: NiFi removed a duplicate "or" from the description of the same two write permissions.
+      - method: post
+        path: /nifi-api/parameter-providers/*/apply-parameters-requests
+        action: remove
+        scope: root
+        previousDeclarationJsonPaths:
+          - [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, 2, Read - for every component
+              that is affected by the update]
+        previousValueHash: 1239eb4a8416af46c0448426b51771f5
+        reason: NiFi moved the component read permission from index 2 to 5 after adding parameter context permissions.
+      - method: post
+        path: /nifi-api/parameter-providers/*/apply-parameters-requests
+        action: remove
+        scope: root
+        previousDeclarationJsonPaths:
+          - [paths, '/parameter-providers/{providerId}/apply-parameters-requests', post, security, 3, Write - for every component
+              that is affected by the update]
+        previousValueHash: 1239eb4a8416af46c0448426b51771f5
+        reason: NiFi moved the component write permission from index 3 to 6 after adding parameter context permissions.
+      - method: post
+        path: /nifi-api/parameter-providers/*/parameters/fetch-requests
+        action: remove
+        scope: root
+        previousDeclarationJsonPaths:
+          - [paths, '/parameter-providers/{id}/parameters/fetch-requests', post, security, 0, 'Write - /parameter-providers/{uuid}
+              or  or /operation/parameter-providers/{uuid}']
+        previousValueHash: 1239eb4a8416af46c0448426b51771f5
+        reason: NiFi removed a duplicate "or" from the description of the same two write permissions.
+      - method: put
+        path: /nifi-api/controller/flow-analysis-rules/*/run-status
+        action: remove
+        scope: root
+        previousDeclarationJsonPaths:
+          - [paths, '/controller/flow-analysis-rules/{id}/run-status', put, security, 0, 'Write - /flow-analysis-rules/{uuid}
+              or  or /operation/flow-analysis-rules/{uuid}']
+        previousValueHash: 1239eb4a8416af46c0448426b51771f5
+        reason: NiFi removed a duplicate "or" from the description of the same two write permissions.
+      - method: put
+        path: /nifi-api/reporting-tasks/*/run-status
+        action: remove
+        scope: root
+        previousDeclarationJsonPaths:
+          - [paths, '/reporting-tasks/{id}/run-status', put, security, 0, 'Write - /reporting-tasks/{uuid} or  or /operation/reporting-tasks/{uuid}']
+        previousValueHash: 1239eb4a8416af46c0448426b51771f5
+        reason: NiFi removed a duplicate "or" from the description of the same two write permissions.

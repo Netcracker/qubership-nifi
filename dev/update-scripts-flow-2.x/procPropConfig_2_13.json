@@ -1,0 +1,11 @@
+{
+  "org.apache.nifi.processors.splunk.GetSplunk" : {
+    "Security Protocol" : null
+  },
+  "org.apache.nifi.processors.splunk.PutSplunkHTTP" : {
+    "Security Protocol" : null
+  },
+  "org.apache.nifi.processors.splunk.QuerySplunkIndexingStatus" : {
+    "Security Protocol" : null
+  }
+}
