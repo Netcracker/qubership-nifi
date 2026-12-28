@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -73,8 +75,8 @@ func TestLoad(t *testing.T) {
 			t.Setenv("GIT_PROVIDER", tt.want.Provider)
 			t.Setenv("GIT_API_URL", tt.apiURL)
 			t.Setenv("GIT_REPOSITORY", tt.want.Repository)
-			t.Setenv("GIT_TOKEN", tt.want.GitToken)
-			t.Setenv("SERVICE_TOKEN", tt.want.ServiceToken)
+			setTokenFile(t, "GIT_TOKEN_PATH", tt.want.GitToken)
+			setTokenFile(t, "SERVICE_TOKEN_PATH", tt.want.ServiceToken)
 			t.Setenv("LISTEN_ADDR", tt.listenAddr)
 			if tt.archiveRoot != "" {
 				t.Setenv("BATCH_ARCHIVE_ROOT", tt.archiveRoot)
@@ -104,14 +106,15 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 	t.Setenv("GIT_PROVIDER", "gitlab")
 	t.Setenv("GIT_API_URL", "https://gitlab.example.com/api/v4")
 	t.Setenv("GIT_REPOSITORY", "platform/data/nifi-flows")
-	t.Setenv("GIT_TOKEN", "test-git-token")
-	t.Setenv("SERVICE_TOKEN", "test-service-token")
+	setTokenFile(t, "GIT_TOKEN_PATH", "test-git-token")
+	setTokenFile(t, "SERVICE_TOKEN_PATH", "test-service-token")
 	t.Setenv("LISTEN_ADDR", ":8080")
 
 	const providerError = "GIT_PROVIDER must be github or gitlab"
 	const urlError = "GIT_API_URL must be an HTTPS API base URL without credentials, query, or fragment"
 	const repositoryError = "GIT_REPOSITORY must be a full repository path"
-	const tokenError = "GIT_TOKEN and SERVICE_TOKEN are required"
+	const gitTokenError = "GIT_TOKEN_PATH must point to a nonempty token file"
+	const serviceTokenError = "SERVICE_TOKEN_PATH must point to a nonempty token file"
 	const rootError = "BATCH_ARCHIVE_ROOT must be / or a safe relative ZIP directory"
 	const sizeError = "BATCH_ARCHIVE_SIZE must be a positive integer"
 	const monitoringError = "MONITORING_ENABLED must be a boolean"
@@ -135,10 +138,10 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 		{"URL with fragment", "GIT_API_URL", "https://gitlab.example.com/api/v4#branches", urlError},
 		{"empty repository", "GIT_REPOSITORY", "", repositoryError},
 		{"repository without owner", "GIT_REPOSITORY", "nifi-flows", repositoryError},
-		{"empty Git token", "GIT_TOKEN", "", tokenError},
-		{"blank Git token", "GIT_TOKEN", " \t ", tokenError},
-		{"empty service token", "SERVICE_TOKEN", "", tokenError},
-		{"blank service token", "SERVICE_TOKEN", "   ", tokenError},
+		{"empty Git token", "GIT_TOKEN_PATH", "", gitTokenError},
+		{"blank Git token", "GIT_TOKEN_PATH", " \t ", gitTokenError},
+		{"empty service token", "SERVICE_TOKEN_PATH", "", serviceTokenError},
+		{"blank service token", "SERVICE_TOKEN_PATH", "   ", serviceTokenError},
 		{"empty archive root", "BATCH_ARCHIVE_ROOT", "", rootError},
 		{"absolute archive root", "BATCH_ARCHIVE_ROOT", "/nifi/flows", rootError},
 		{"archive root with trailing slash", "BATCH_ARCHIVE_ROOT", "nifi/flows/", rootError},
@@ -162,13 +165,44 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv(tt.variable, tt.value)
+			if tt.variable == "GIT_TOKEN_PATH" || tt.variable == "SERVICE_TOKEN_PATH" {
+				setTokenFile(t, tt.variable, tt.value)
+			} else {
+				t.Setenv(tt.variable, tt.value)
+			}
 			got, err := Load()
 			if err == nil || err.Error() != tt.wantError || got != (Settings{}) {
 				t.Errorf("Load() with %s=%q = %+v, %v; want empty settings and error %q", tt.variable, tt.value, got, err, tt.wantError)
 			}
 		})
 	}
+}
+
+func TestLoadRejectsMissingTokenFiles(t *testing.T) {
+	t.Setenv("GIT_PROVIDER", "gitlab")
+	t.Setenv("GIT_API_URL", "https://gitlab.example.com/api/v4")
+	t.Setenv("GIT_REPOSITORY", "platform/data/nifi-flows")
+	setTokenFile(t, "GIT_TOKEN_PATH", "test-git-token")
+	setTokenFile(t, "SERVICE_TOKEN_PATH", "test-service-token")
+
+	for _, variable := range []string{"GIT_TOKEN_PATH", "SERVICE_TOKEN_PATH"} {
+		t.Run(variable, func(t *testing.T) {
+			t.Setenv(variable, filepath.Join(t.TempDir(), "missing"))
+			got, err := Load()
+			if !errors.Is(err, os.ErrNotExist) || got != (Settings{}) {
+				t.Fatalf("Load() with missing %s: want empty settings and file not found error, got %v", variable, err)
+			}
+		})
+	}
+}
+
+func setTokenFile(t *testing.T, variable, token string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(path, []byte(token), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(variable, path)
 }
 
 func clearOptionalEnvironment(t *testing.T) {

@@ -2,13 +2,11 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: '{{ .Values.SERVICE_NAME }}'
-  namespace: '{{ .Release.Namespace }}'
+  namespace: '{{ .Values.NAMESPACE }}'
   labels:
     {{- include "qubership-nifi-git-service.labels" . | nindent 4 }}
 spec:
-  {{- if not .Values.HPA_ENABLED }}
   replicas: {{ .Values.REPLICAS | int }}
-  {{- end }}
   revisionHistoryLimit: 3
   strategy:
     {{- if eq .Values.DEPLOYMENT_STRATEGY_TYPE "recreate" }}
@@ -18,7 +16,7 @@ spec:
     rollingUpdate:
       maxSurge: 0
       maxUnavailable: "80%"
-    {{- else if eq .Values.DEPLOYMENT_STRATEGY_TYPE "ramped_slow_rollout" }}
+    {{- else if eq (default "ramped_slow_rollout" .Values.DEPLOYMENT_STRATEGY_TYPE) "ramped_slow_rollout" }}
     type: RollingUpdate
     rollingUpdate:
       maxSurge: 1
@@ -85,9 +83,6 @@ spec:
               value: '{{ .Values.GIT_API_URL | replace "'" "''" }}'
             - name: GIT_REPOSITORY
               value: '{{ .Values.GIT_REPOSITORY }}'
-            {{- include "qubership-nifi-git-service.secretEnv" . | nindent 12 }}
-            - name: LISTEN_ADDR
-              value: '{{ .Values.LISTEN_ADDR }}'
             - name: BATCH_ARCHIVE_ROOT
               value: '{{ .Values.BATCH_ARCHIVE_ROOT | replace "'" "''" }}'
             - name: BATCH_ARCHIVE_SIZE
@@ -103,42 +98,36 @@ spec:
             limits:
               cpu: '{{ .Values.CPU_LIMIT }}'
               memory: '{{ .Values.MEMORY_LIMIT }}'
-          startupProbe:
-            httpGet:
-              path: /ready
-              port: web
-              scheme: HTTP
-            initialDelaySeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_STARTUP_INITIAL_DELAY_SECONDS 5) }}
-            timeoutSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_STARTUP_TIMEOUT_SECONDS 5) }}
-            periodSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_STARTUP_PERIOD_SECONDS 2) }}
-            failureThreshold: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_STARTUP_FAILURE_THRESHOLD 20) }}
           livenessProbe:
             httpGet:
               path: /health
               port: web
               scheme: HTTP
-            initialDelaySeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_LIVENESS_INITIAL_DELAY_SECONDS 10) }}
-            timeoutSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_LIVENESS_TIMEOUT_SECONDS 5) }}
-            periodSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_LIVENESS_PERIOD_SECONDS 5) }}
-            failureThreshold: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_LIVENESS_FAILURE_THRESHOLD 3) }}
+            initialDelaySeconds: 10
+            timeoutSeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /ready
               port: web
               scheme: HTTP
-            initialDelaySeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_READINESS_INITIAL_DELAY_SECONDS 2) }}
-            timeoutSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_READINESS_TIMEOUT_SECONDS 5) }}
-            periodSeconds: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_READINESS_PERIOD_SECONDS 2) }}
-            successThreshold: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_READINESS_SUCCESS_THRESHOLD 1) }}
-            failureThreshold: {{ include "qubership-nifi-git-service.probeValue" (list .Values.PROBE_READINESS_FAILURE_THRESHOLD 15) }}
+            initialDelaySeconds: 2
+            timeoutSeconds: 5
+            periodSeconds: 2
+            successThreshold: 1
+            failureThreshold: 15
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: {{ .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
             capabilities:
               drop:
                 - ALL
-          {{- if .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
           volumeMounts:
+            - name: credentials
+              mountPath: /run/secrets/git-service
+              readOnly: true
+          {{- if .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
             # The base image entrypoint restores its CA bundle and updates the trust store.
             - name: ca-certs
               mountPath: /etc/ssl/certs
@@ -152,8 +141,22 @@ spec:
             - name: certificate-input
               mountPath: /tmp/cert
           {{- end }}
-      {{- if .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
       volumes:
+        - name: credentials
+          projected:
+            defaultMode: 0444
+            sources:
+              - secret:
+                  name: '{{ .Values.GIT_TOKEN_SECRET_NAME }}'
+                  items:
+                    - key: '{{ .Values.GIT_TOKEN_SECRET_KEY }}'
+                      path: git-token
+              - secret:
+                  name: '{{ .Values.SERVICE_TOKEN_SECRET_NAME }}'
+                  items:
+                    - key: '{{ .Values.SERVICE_TOKEN_SECRET_KEY }}'
+                      path: service-token
+      {{- if .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
         - name: ca-certs
           emptyDir: {}
         - name: local-ca-certs

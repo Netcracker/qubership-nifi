@@ -6,7 +6,7 @@ apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
   name: '{{ $name }}'
-  namespace: '{{ .Release.Namespace }}'
+  namespace: '{{ .Values.NAMESPACE }}'
   labels:
     k8s-app: '{{ $name | trunc 63 | trimSuffix "-" }}'
     {{- toYaml $labels | nindent 4 }}
@@ -19,7 +19,7 @@ spec:
   jobLabel: app.kubernetes.io/name
   namespaceSelector:
     matchNames:
-      - '{{ .Release.Namespace }}'
+      - '{{ .Values.NAMESPACE }}'
   selector:
     matchLabels:
       {{- include "qubership-nifi-git-service.selectorLabels" . | nindent 6 }}

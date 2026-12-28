@@ -3,6 +3,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"strconv"
@@ -24,15 +25,13 @@ type Settings struct {
 	MonitoringEnabled bool
 }
 
-// Load reads and validates settings from environment variables, using defaults for optional settings.
+// Load reads and validates settings from environment variables and credential files.
 func Load() (Settings, error) {
 	cfg := Settings{
-		Provider:     os.Getenv("GIT_PROVIDER"),
-		APIURL:       strings.TrimRight(os.Getenv("GIT_API_URL"), "/"),
-		Repository:   os.Getenv("GIT_REPOSITORY"),
-		GitToken:     os.Getenv("GIT_TOKEN"),
-		ServiceToken: os.Getenv("SERVICE_TOKEN"),
-		ListenAddr:   os.Getenv("LISTEN_ADDR"),
+		Provider:   os.Getenv("GIT_PROVIDER"),
+		APIURL:     strings.TrimRight(os.Getenv("GIT_API_URL"), "/"),
+		Repository: os.Getenv("GIT_REPOSITORY"),
+		ListenAddr: os.Getenv("LISTEN_ADDR"),
 	}
 	if cfg.Provider != "github" && cfg.Provider != "gitlab" {
 		return Settings{}, errors.New("GIT_PROVIDER must be github or gitlab")
@@ -45,8 +44,13 @@ func Load() (Settings, error) {
 	if !entity.ValidRepository(cfg.Provider, cfg.Repository) {
 		return Settings{}, errors.New("GIT_REPOSITORY must be a full repository path")
 	}
-	if strings.TrimSpace(cfg.GitToken) == "" || strings.TrimSpace(cfg.ServiceToken) == "" {
-		return Settings{}, errors.New("GIT_TOKEN and SERVICE_TOKEN are required")
+	cfg.GitToken, err = readToken("GIT_TOKEN_PATH", "/run/secrets/git-service/git-token")
+	if err != nil {
+		return Settings{}, err
+	}
+	cfg.ServiceToken, err = readToken("SERVICE_TOKEN_PATH", "/run/secrets/git-service/service-token")
+	if err != nil {
+		return Settings{}, err
 	}
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = ":8080"
@@ -72,4 +76,19 @@ func Load() (Settings, error) {
 		}
 	}
 	return cfg, nil
+}
+
+func readToken(pathEnv, defaultPath string) (string, error) {
+	path := os.Getenv(pathEnv)
+	if path == "" {
+		path = defaultPath
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", pathEnv, err)
+	}
+	if strings.TrimSpace(string(data)) == "" {
+		return "", fmt.Errorf("%s must point to a nonempty token file", pathEnv)
+	}
+	return string(data), nil
 }
