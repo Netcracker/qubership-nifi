@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -22,7 +21,7 @@ const (
 	checkRepository = "checking the repository"
 	readBranch      = "reading the branch"
 	createBranch    = "creating the branch"
-	// Allow for base64 encoding and branch/SHA fields added to a 10 MiB flow.
+	// Limit Git JSON responses that do not contain stored flow content.
 	maxGitResponseSize = 64 << 20
 )
 
@@ -53,29 +52,35 @@ func (api gitAPI) request(ctx context.Context, operation, method, path string, b
 }
 
 func (api gitAPI) requestWithHeaders(ctx context.Context, operation, method, path string, body any, result any) (http.Header, error) {
-	return api.requestWithAccept(ctx, operation, method, path, body, result, "application/json")
+	return api.requestWithAccept(ctx, operation, method, path, body, result, "application/json", maxGitResponseSize)
 }
 
-// requestWithAccept limits response bodies to 64 MiB when a JSON result is requested.
-func (api gitAPI) requestWithAccept(ctx context.Context, operation, method, path string, body any, result any, accept string) (http.Header, error) {
+// requestWithAccept decodes successful JSON responses, with a byte limit of zero allowing any response size.
+func (api gitAPI) requestWithAccept(ctx context.Context, operation, method, path string, body any, result any, accept string, responseLimit int) (http.Header, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, &entity.GitRequestNotSentError{Cause: err}
+	}
 	var payload io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
 			logger.ErrorC(ctx, "Git provider %s failed to encode request for %s (%T)", api.provider, operation, err)
-			return nil, err
+			return nil, &entity.GitRequestNotSentError{Cause: err}
 		}
 		payload = bytes.NewReader(data)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, api.baseURL+path, payload)
 	if err != nil {
 		logger.ErrorC(ctx, "Git provider %s failed to build request for %s (%T)", api.provider, operation, err)
-		return nil, err
+		return nil, &entity.GitRequestNotSentError{Cause: err}
 	}
 	req.Header.Set("Authorization", "Bearer "+api.token)
 	req.Header.Set("Accept", accept)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, &entity.GitRequestNotSentError{Cause: err}
 	}
 	response, err := api.client.Do(req)
 	if err != nil {
@@ -103,11 +108,15 @@ func (api gitAPI) requestWithAccept(ctx context.Context, operation, method, path
 	if result == nil {
 		_, err = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
 	} else {
-		data, readErr := io.ReadAll(io.LimitReader(response.Body, maxGitResponseSize+1))
+		var reader io.Reader = response.Body
+		if responseLimit > 0 {
+			reader = io.LimitReader(reader, int64(responseLimit)+1)
+		}
+		data, readErr := io.ReadAll(reader)
 		switch {
 		case readErr != nil:
 			err = readErr
-		case len(data) > maxGitResponseSize:
+		case responseLimit > 0 && len(data) > responseLimit:
 			err = entity.ErrGitProvider
 		default:
 			err = json.Unmarshal(data, result)
@@ -132,23 +141,36 @@ func (api gitAPI) upstreamFailure(operation, method string, response *http.Respo
 		if response.Header.Get("X-RateLimit-Remaining") == "0" || response.Header.Get("RateLimit-Remaining") == "0" || response.Header.Get("Retry-After") != "" {
 			return entity.ErrGitRateLimited
 		}
-		if rateLimitMessage(response.Body) {
+		data, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
+		if rateLimitMessage(bytes.NewReader(data)) {
 			return entity.ErrGitRateLimited
 		}
-		return &entity.GitPermissionError{Operation: operation, Write: method != http.MethodGet && method != http.MethodHead}
+		return &entity.GitPermissionError{
+			Operation: operation, Write: method != http.MethodGet && method != http.MethodHead,
+			Global: globalPermissionDenial(strings.ToLower(string(data)), response.Header),
+		}
 	case http.StatusBadRequest, http.StatusUnprocessableEntity:
 		data, readErr := io.ReadAll(io.LimitReader(response.Body, 4096))
 		if readErr != nil {
-			return fmt.Errorf("read git API error response (HTTP %d): %w", status, readErr)
+			return &entity.GitHTTPError{Status: status}
 		}
 		message := strings.ToLower(string(data))
 		for _, reason := range []string{"protected branch", "repository rule", "not allowed to create", "not allowed to push"} {
 			if strings.Contains(message, reason) {
-				return &entity.GitPermissionError{Operation: operation, Write: method != http.MethodGet && method != http.MethodHead}
+				return &entity.GitPermissionError{
+					Operation: operation, Write: method != http.MethodGet && method != http.MethodHead,
+					Global: globalPermissionDenial(message, response.Header),
+				}
 			}
 		}
 	}
 	return &entity.GitHTTPError{Status: status}
+}
+
+func globalPermissionDenial(message string, headers http.Header) bool {
+	return strings.Contains(message, "protected branch") || strings.Contains(message, "not allowed to push") ||
+		strings.Contains(message, "resource not accessible by integration") || strings.Contains(message, "resource not accessible by personal access token") ||
+		strings.Contains(strings.ToLower(headers.Get("WWW-Authenticate")), "insufficient_scope")
 }
 
 func rateLimitMessage(body io.Reader) bool {

@@ -44,7 +44,7 @@ func run() error {
 	serviceloader.Register(1, &security.DummyFiberServerSecurityMiddleware{})
 	app, err := fiberserver.New(fiber.Config{
 		BodyLimit:    entity.MaxFlowSize,
-		ErrorHandler: controller.APIErrorHandler,
+		ErrorHandler: controller.NewAPIErrorHandler(cfg.BatchArchiveSize),
 		ReadTimeout:  40 * time.Second,
 		WriteTimeout: 40 * time.Second,
 	}).Process()
@@ -58,7 +58,11 @@ func run() error {
 		git = gitprovider.NewGitLab(cfg.APIURL, cfg.GitToken)
 	}
 	controller.RegisterBranchRoutes(app, service.NewBranches(cfg.Provider, cfg.Repository, git), cfg.ServiceToken)
-	controller.RegisterFlowRoutes(app, service.NewFlows(cfg.Provider, cfg.Repository, git), cfg.ServiceToken)
+	flows := service.NewFlows(cfg.Provider, cfg.Repository, git)
+	controller.RegisterFlowRoutes(app, flows, cfg.ServiceToken)
+	if err := controller.RegisterBatchRoutes(app, flows, cfg.ServiceToken, cfg.BatchArchiveRoot, cfg.BatchArchiveSize, cfg.BatchFlowSize); err != nil {
+		return err
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

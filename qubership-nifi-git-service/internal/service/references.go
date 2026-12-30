@@ -15,8 +15,8 @@ type childCoordinates struct {
 	version  string
 }
 
-// resolveChildren updates child coordinates only after all referenced files resolve at head.
-func (s Flows) resolveChildren(ctx context.Context, target entity.FlowImportResponse, head string, flow map[string]any) error {
+// resolveChildren updates child coordinates only after all referenced versions are verified at head.
+func (s Flows) resolveChildren(ctx context.Context, target entity.FlowImportResponse, head string, flow map[string]any, batchVersions map[string]string) error {
 	var coordinates []childCoordinates
 	err := visitCoordinates(flow, func(fields map[string]any) error {
 		child, err := parseCoordinates(fields)
@@ -34,9 +34,19 @@ func (s Flows) resolveChildren(ctx context.Context, target entity.FlowImportResp
 		child := &coordinates[i]
 		sha, found := resolved[child.path]
 		if !found {
-			sha, err = s.resolveChild(ctx, head, child.path)
+			var inBatch bool
+			sha, inBatch = batchVersions[child.path]
+			switch {
+			case inBatch && !entity.ValidGitSHA(sha):
+				err = entity.ErrDependencyNotImported
+			case inBatch:
+				err = s.requireAncestor(ctx, target.Repository, sha, head)
+			default:
+				sha, err = s.resolveChild(ctx, head, child.path)
+			}
 			if err != nil {
-				if errors.Is(err, entity.ErrChildFlowNotFound) || errors.Is(err, entity.ErrChildFlowVersionNotFound) {
+				if errors.Is(err, entity.ErrChildFlowNotFound) || errors.Is(err, entity.ErrChildFlowVersionNotFound) ||
+					errors.Is(err, entity.ErrDependencyNotImported) {
 					return &entity.ChildReferenceError{Cause: err, Reference: maps.Clone(child.original)}
 				}
 				return err

@@ -61,6 +61,22 @@ type GitHTTPError struct {
 func (err *GitHTTPError) Error() string { return "Git API did not confirm the requested operation" }
 func (err *GitHTTPError) Unwrap() error { return ErrGitProvider }
 
+// GitRequestNotSentError identifies a request that failed before it was handed to the HTTP client.
+type GitRequestNotSentError struct {
+	Cause error
+}
+
+func (err *GitRequestNotSentError) Error() string { return err.Cause.Error() }
+func (err *GitRequestNotSentError) Unwrap() error { return err.Cause }
+
+// UnconfirmedFlowWriteError identifies a write whose effect on the target branch could not be verified.
+type UnconfirmedFlowWriteError struct {
+	Cause error
+}
+
+func (err *UnconfirmedFlowWriteError) Error() string { return err.Cause.Error() }
+func (err *UnconfirmedFlowWriteError) Unwrap() error { return err.Cause }
+
 var (
 	ErrInvalidFlowRequest       = errors.New("invalid flow import request")
 	ErrInvalidFlowFile          = errors.New("flow must contain a valid JSON object")
