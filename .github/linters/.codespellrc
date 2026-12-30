@@ -1,3 +1,3 @@
 [codespell]
-ignore-words-list = AfterAll, atMost, millseconds, missable, copyIn
+ignore-words-list = AfterAll, atMost, millseconds, missable, copyIn, flate
 skip = */docs/openapi/openapi.json

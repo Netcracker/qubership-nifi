@@ -1,0 +1,172 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: '{{ .Values.SERVICE_NAME }}'
+  namespace: '{{ .Values.NAMESPACE }}'
+  labels:
+    {{- include "qubership-nifi-git-service.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.REPLICAS | int }}
+  revisionHistoryLimit: 3
+  strategy:
+    {{- if eq .Values.DEPLOYMENT_STRATEGY_TYPE "recreate" }}
+    type: Recreate
+    {{- else if eq .Values.DEPLOYMENT_STRATEGY_TYPE "best_effort_controlled_rollout" }}
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: "80%"
+    {{- else if eq (default "ramped_slow_rollout" .Values.DEPLOYMENT_STRATEGY_TYPE) "ramped_slow_rollout" }}
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    {{- else if eq .Values.DEPLOYMENT_STRATEGY_TYPE "custom_rollout" }}
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ include "qubership-nifi-git-service.rolloutValue" .Values.DEPLOYMENT_STRATEGY_MAXSURGE }}
+      maxUnavailable: {{ include "qubership-nifi-git-service.rolloutValue" .Values.DEPLOYMENT_STRATEGY_MAXUNAVAILABLE }}
+    {{- else }}
+    {{- fail "Unsupported DEPLOYMENT_STRATEGY_TYPE" }}
+    {{- end }}
+  selector:
+    matchLabels:
+      {{- include "qubership-nifi-git-service.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "qubership-nifi-git-service.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: '{{ .Values.SERVICE_NAME }}'
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.TERMINATION_GRACE_PERIOD_SECONDS | int64 }}
+      securityContext:
+        runAsNonRoot: true
+        {{- if eq .Values.PAAS_PLATFORM "KUBERNETES" }}
+        runAsUser: 10001
+        runAsGroup: 0
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.AFFINITY }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- $topologies := .Values.CLOUD_TOPOLOGIES | default (list (dict "topologyKey" .Values.CLOUD_TOPOLOGY_KEY)) }}
+      {{- $seen := dict }}
+      topologySpreadConstraints:
+        {{- range $topologies }}
+        {{- $policy := .whenUnsatisfiable | default "ScheduleAnyway" }}
+        {{- $key := printf "%s/%s" .topologyKey $policy }}
+        {{- if hasKey $seen $key }}
+        {{- fail (printf "Duplicate topology spread constraint for %s" $key) }}
+        {{- end }}
+        {{- $_ := set $seen $key true }}
+        - maxSkew: {{ .maxSkew | default 1 | int64 }}
+          topologyKey: '{{ .topologyKey | replace "'" "''" }}'
+          whenUnsatisfiable: {{ $policy }}
+          labelSelector:
+            matchLabels:
+              {{- include "qubership-nifi-git-service.selectorLabels" $ | nindent 14 }}
+        {{- end }}
+      containers:
+        - name: '{{ .Values.SERVICE_NAME }}'
+          image: '{{ printf "%s:%s" .Values.IMAGE_REPOSITORY .Values.TAG | replace "'" "''" }}'
+          ports:
+            - name: web
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: GIT_PROVIDER
+              value: '{{ .Values.GIT_PROVIDER }}'
+            - name: GIT_API_URL
+              value: '{{ .Values.GIT_API_URL | replace "'" "''" }}'
+            - name: GIT_REPOSITORY
+              value: '{{ .Values.GIT_REPOSITORY }}'
+            - name: BATCH_ARCHIVE_ROOT
+              value: '{{ .Values.BATCH_ARCHIVE_ROOT | replace "'" "''" }}'
+            - name: BATCH_ARCHIVE_SIZE
+              value: '{{ .Values.BATCH_ARCHIVE_SIZE | int64 }}'
+            - name: BATCH_FLOW_SIZE
+              value: '{{ .Values.BATCH_FLOW_SIZE | int64 }}'
+            - name: LOG_LEVEL
+              value: '{{ .Values.LOG_LEVEL }}'
+            - name: MONITORING_ENABLED
+              value: '{{ .Values.MONITORING_ENABLED }}'
+          resources:
+            requests:
+              cpu: '{{ .Values.CPU_REQUEST }}'
+              memory: '{{ .Values.MEMORY_REQUEST }}'
+            limits:
+              cpu: '{{ .Values.CPU_LIMIT }}'
+              memory: '{{ .Values.MEMORY_LIMIT }}'
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: web
+              scheme: HTTP
+            initialDelaySeconds: 10
+            timeoutSeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: web
+              scheme: HTTP
+            initialDelaySeconds: 2
+            timeoutSeconds: 5
+            periodSeconds: 2
+            successThreshold: 1
+            failureThreshold: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: {{ .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: credentials
+              mountPath: /run/secrets/git-service
+              readOnly: true
+          {{- if .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
+            # The base image entrypoint restores its CA bundle and updates the trust store.
+            - name: ca-certs
+              mountPath: /etc/ssl/certs
+            - name: local-ca-certs
+              mountPath: /usr/local/share/ca-certificates
+            # OpenShift's assigned UID may require an NSS wrapper passwd file.
+            - name: nss
+              mountPath: /app/nss
+            - name: tmp
+              mountPath: /tmp
+            - name: certificate-input
+              mountPath: /tmp/cert
+          {{- end }}
+      volumes:
+        - name: credentials
+          projected:
+            defaultMode: 0444
+            sources:
+              - secret:
+                  name: '{{ .Values.GIT_TOKEN_SECRET_NAME }}'
+                  items:
+                    - key: '{{ .Values.GIT_TOKEN_SECRET_KEY }}'
+                      path: git-token
+              - secret:
+                  name: '{{ .Values.SERVICE_TOKEN_SECRET_NAME }}'
+                  items:
+                    - key: '{{ .Values.SERVICE_TOKEN_SECRET_KEY }}'
+                      path: service-token
+      {{- if .Values.READONLY_CONTAINER_FILE_SYSTEM_ENABLED }}
+        - name: ca-certs
+          emptyDir: {}
+        - name: local-ca-certs
+          emptyDir: {}
+        - name: nss
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: certificate-input
+          emptyDir: {}
+      {{- end }}

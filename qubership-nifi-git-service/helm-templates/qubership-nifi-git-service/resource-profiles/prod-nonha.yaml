@@ -1,0 +1,6 @@
+# Initial per-container resource settings
+CPU_REQUEST: "500m"
+CPU_LIMIT: "2"
+MEMORY_REQUEST: "256Mi"
+MEMORY_LIMIT: "512Mi"
+REPLICAS: 1
