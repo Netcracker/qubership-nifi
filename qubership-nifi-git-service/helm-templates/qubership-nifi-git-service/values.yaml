@@ -24,8 +24,9 @@ SERVICE_TOKEN_SECRET_NAME: ""
 SERVICE_TOKEN_SECRET_KEY: "SERVICE_TOKEN"
 
 # HTTP and batch import settings
-BATCH_ARCHIVE_ROOT: "/"
+BATCH_ARCHIVE_ROOT: "nifi/versioned-flows"
 BATCH_ARCHIVE_SIZE: 26214400
+BATCH_FLOW_SIZE: 67108864
 
 # Resource quantities (CPU_REQUEST, CPU_LIMIT, MEMORY_REQUEST, MEMORY_LIMIT)
 # are supplied by the selected resource profile or deployment values.

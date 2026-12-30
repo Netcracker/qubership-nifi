@@ -100,7 +100,7 @@ func TestOrderBatchFlowsFromArchive(t *testing.T) {
 		batchZIPEntry{name: "billing/parent.json", content: parentJSON},
 		batchZIPEntry{name: "shared/customer.json", content: `{}`},
 	)
-	flows, err := readBatchArchive(t.Context(), archive, "/", len(archive))
+	flows, err := readBatchArchive(t.Context(), archive, "/", len(archive), entity.DefaultBatchFlowSize)
 	if err != nil {
 		t.Fatalf("readBatchArchive(): %v", err)
 	}

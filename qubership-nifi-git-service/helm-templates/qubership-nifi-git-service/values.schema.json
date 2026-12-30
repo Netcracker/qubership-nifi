@@ -22,6 +22,7 @@
     "SERVICE_TOKEN_SECRET_KEY",
     "BATCH_ARCHIVE_ROOT",
     "BATCH_ARCHIVE_SIZE",
+    "BATCH_FLOW_SIZE",
     "LOG_LEVEL",
     "MONITORING_ENABLED",
     "CPU_REQUEST",
@@ -354,6 +355,17 @@
       "maximum": 9007199254740991,
       "examples": [
         26214400
+      ],
+      "envSpecific": true
+    },
+    "BATCH_FLOW_SIZE": {
+      "title": "Batch flow size",
+      "description": "Maximum uncompressed size of one archived flow in bytes. The default is 64 MiB (67108864 bytes). The upper bound preserves exact integer representation in Helm values.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "examples": [
+        67108864
       ],
       "envSpecific": true
     },

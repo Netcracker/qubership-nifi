@@ -26,14 +26,11 @@ The Git connection settings and both credential files are required. The other se
 | `GIT_TOKEN_PATH` | Path to the Git provider token file. Defaults to `/run/secrets/git-service/git-token`. The token must permit repository reads, branch creation, and commits. |
 | `SERVICE_TOKEN_PATH` | Path to the service bearer token file. Defaults to `/run/secrets/git-service/service-token`. |
 | `LISTEN_ADDR` | Optional listen address for running outside Helm, for example `:9090` if port 8080 is occupied. Defaults to `:8080`. |
-| `BATCH_ARCHIVE_ROOT` | Directory containing bucket directories inside a ZIP archive. Defaults to `/` (archive root). |
-| `BATCH_ARCHIVE_SIZE` | Maximum uploaded ZIP size in bytes. Defaults to `26214400` (25 MiB). |
+| `BATCH_ARCHIVE_ROOT` | Directory containing bucket directories inside a ZIP archive. Use `/` or a relative directory. Separate directory names with `/` and omit trailing slashes, empty components, and the reserved path segments `.`, `..`, and `.git`. Validated at startup. Defaults to `nifi/versioned-flows`. |
+| `BATCH_ARCHIVE_SIZE` | Maximum uploaded ZIP size in bytes. Use a positive integer at most the platform's maximum signed integer minus 65536 bytes (64 KiB reserved for multipart overhead). Validated at startup. Defaults to `26214400` (25 MiB). |
+| `BATCH_FLOW_SIZE` | Maximum uncompressed size in bytes of each flow file under the configured archive root. Use a positive integer at most the platform's maximum signed integer minus one byte. Validated at startup. Defaults to `67108864` (64 MiB). |
 | `MONITORING_ENABLED` | Enable the Prometheus metrics endpoint. Defaults to `false`. |
 | `LOG_LEVEL` | Root logging level: `debug`, `info`, `warn`, `error`, or `fatal`. Defaults to `info`. |
-
-Use `/` or a relative directory such as `nifi/versioned-flows` for `BATCH_ARCHIVE_ROOT`. Separate directory names
-with `/` and omit trailing slashes, empty components, and the reserved path segments `.`, `..`, and `.git`.
-Set `BATCH_ARCHIVE_SIZE` to a positive integer. Both batch archive settings are validated at startup.
 
 ### Health and metrics endpoints
 

@@ -234,7 +234,7 @@ func (f importFixture) ancestor(ancestor, descendant string, reachable bool) imp
 		query: url.Values{"refs[]": {ancestor, descendant}}, status: 200, body: fmt.Sprintf(`{"id":%q}`, base)}
 }
 
-func (f importFixture) git(t *testing.T, steps []importStep) (service.FlowGitProvider, service.FlowGitProvider) {
+func (f importFixture) git(t *testing.T, steps []importStep) service.FlowGitProvider {
 	t.Helper()
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -277,16 +277,14 @@ func (f importFixture) git(t *testing.T, steps []importStep) (service.FlowGitPro
 		}
 	})
 	if f.provider == "github" {
-		client := gitprovider.NewGitHub(server.URL, "git-token")
-		return client, client.WithoutResponseSizeLimit()
+		return gitprovider.NewGitHub(server.URL, "git-token")
 	}
-	client := gitprovider.NewGitLab(server.URL, "git-token")
-	return client, client.WithoutResponseSizeLimit()
+	return gitprovider.NewGitLab(server.URL, "git-token")
 }
 
 func (f importFixture) app(t *testing.T, steps []importStep) *fiber.App {
 	t.Helper()
-	git, _ := f.git(t, steps)
+	git := f.git(t, steps)
 	app := fiber.New(fiber.Config{BodyLimit: entity.MaxFlowSize, DisableStartupMessage: true, ErrorHandler: APIErrorHandler})
 	RegisterFlowRoutes(app, service.NewFlows(f.provider, f.repository, git), "service-token")
 	return app

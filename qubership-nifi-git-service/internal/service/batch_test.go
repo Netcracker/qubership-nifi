@@ -42,7 +42,7 @@ func TestImportBatchCreatesUpdatesAndReusesFlowVersions(t *testing.T) {
 		{call: "branch " + sharedBranch, sha: parentSHA},
 	})
 	service := NewFlows("gitlab", sharedRepository, git)
-	got, err := service.ImportBatch(t.Context(), request, root, len(archive))
+	got, err := service.ImportBatch(t.Context(), request, root, len(archive), entity.DefaultBatchFlowSize)
 	want := entity.BatchImportResponse{
 		Provider: "gitlab", Repository: sharedRepository, BranchName: sharedBranch, Status: entity.BatchStatusSucceeded,
 		Results: []entity.BatchFlowResult{
@@ -52,7 +52,7 @@ func TestImportBatchCreatesUpdatesAndReusesFlowVersions(t *testing.T) {
 		},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Fatalf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 	if len(git.writes) != 3 {
 		t.Fatalf("Git writes = %d, want 3", len(git.writes))
@@ -84,14 +84,14 @@ func TestImportBatchCreatesUpdatesAndReusesFlowVersions(t *testing.T) {
 		{call: "version " + parentSHA + " " + sharedParentPath, sha: parentSHA},
 		{call: "branch " + sharedBranch, sha: parentSHA},
 	})
-	got, err = NewFlows("gitlab", sharedRepository, retryGit).ImportBatch(t.Context(), request, root, len(archive))
+	got, err = NewFlows("gitlab", sharedRepository, retryGit).ImportBatch(t.Context(), request, root, len(archive), entity.DefaultBatchFlowSize)
 	want.Results = []entity.BatchFlowResult{
 		{Path: billingPath, Status: entity.BatchFlowStatusUnchanged, CommitSHA: billingSHA},
 		{Path: sharedParentPath, Status: entity.BatchFlowStatusUnchanged, CommitSHA: parentSHA},
 		{Path: sharedChildPath, Status: entity.BatchFlowStatusUnchanged, CommitSHA: childSHA},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("repeated ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Errorf("repeated ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 	if len(retryGit.writes) != 0 {
 		t.Errorf("Git writes after repeated import = %d, want 0", len(retryGit.writes))
@@ -117,7 +117,7 @@ func TestImportBatchUsesUnchangedChildVersionForNewParent(t *testing.T) {
 		{call: "branch " + sharedBranch, sha: parentSHA},
 	})
 	request := entity.BatchImportRequest{Namespace: "dev", Archive: archive}
-	got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), request, "/", len(archive))
+	got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), request, "/", len(archive), entity.DefaultBatchFlowSize)
 	want := entity.BatchImportResponse{
 		Provider: "gitlab", Repository: sharedRepository, BranchName: sharedBranch, Status: entity.BatchStatusSucceeded,
 		Results: []entity.BatchFlowResult{
@@ -126,7 +126,7 @@ func TestImportBatchUsesUnchangedChildVersionForNewParent(t *testing.T) {
 		},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Fatalf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 	if len(git.writes) != 1 || git.writes[0].path != sharedParentPath {
 		t.Fatalf("Git writes = %+v, want one parent write", git.writes)
@@ -147,13 +147,13 @@ func TestImportBatchResolvesChildOutsideArchive(t *testing.T) {
 		{call: "branch " + sharedBranch, sha: parentSHA},
 	})
 	request := entity.BatchImportRequest{Namespace: "dev", Archive: archive}
-	got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), request, "/", len(archive))
+	got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), request, "/", len(archive), entity.DefaultBatchFlowSize)
 	want := entity.BatchImportResponse{
 		Provider: "gitlab", Repository: sharedRepository, BranchName: sharedBranch, Status: entity.BatchStatusSucceeded,
 		Results: []entity.BatchFlowResult{{Path: sharedParentPath, Status: entity.BatchFlowStatusCommitted, CommitSHA: parentSHA}},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Fatalf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 	if len(git.writes) != 1 || git.writes[0].path != sharedParentPath {
 		t.Fatalf("Git writes = %+v, want one parent write", git.writes)
@@ -183,9 +183,9 @@ func TestImportBatchRejectsInvalidRequestBeforeGitCalls(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			git := newSharedImportGit(t, nil)
-			got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), tt.request, "/", tt.maxSize)
+			got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), tt.request, "/", tt.maxSize, entity.DefaultBatchFlowSize)
 			if !errors.Is(err, tt.cause) || !reflect.DeepEqual(got, entity.BatchImportResponse{}) {
-				t.Errorf("ImportBatch() = %+v, %v; want empty response and %v", got, err, tt.cause)
+				t.Errorf("ImportBatch() = %s, %v; want empty response and %v", batchResponseJSON(t, got), err, tt.cause)
 			}
 		})
 	}
@@ -210,7 +210,7 @@ func TestImportBatchRejectsRewrittenVerifiedTipBetweenFlows(t *testing.T) {
 	})
 	got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), entity.BatchImportRequest{
 		Namespace: "dev", Archive: archive,
-	}, "/", len(archive))
+	}, "/", len(archive), entity.DefaultBatchFlowSize)
 	want := entity.BatchImportResponse{
 		Provider: "gitlab", Repository: sharedRepository, BranchName: sharedBranch, Status: entity.BatchStatusPartiallySucceeded,
 		Code: "TARGET_BRANCH_CHANGED", Message: "The verified Git snapshot or confirmed import commit is no longer reachable from the target branch. Retry the import.",
@@ -222,7 +222,7 @@ func TestImportBatchRejectsRewrittenVerifiedTipBetweenFlows(t *testing.T) {
 		},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Errorf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 }
 
@@ -247,7 +247,7 @@ func TestImportBatchAcceptsAdvanceFromLatestVerifiedTip(t *testing.T) {
 	})
 	got, err := NewFlows("gitlab", sharedRepository, git).ImportBatch(t.Context(), entity.BatchImportRequest{
 		Namespace: "dev", Archive: archive,
-	}, "/", len(archive))
+	}, "/", len(archive), entity.DefaultBatchFlowSize)
 	want := entity.BatchImportResponse{
 		Provider: "gitlab", Repository: sharedRepository, BranchName: sharedBranch, Status: entity.BatchStatusSucceeded,
 		Results: []entity.BatchFlowResult{
@@ -256,7 +256,7 @@ func TestImportBatchAcceptsAdvanceFromLatestVerifiedTip(t *testing.T) {
 		},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("ImportBatch() = %+v, %v; want %+v, nil", got, err, want)
+		t.Errorf("ImportBatch() = %s, %v; want %s, nil", batchResponseJSON(t, got), err, batchResponseJSON(t, want))
 	}
 }
 

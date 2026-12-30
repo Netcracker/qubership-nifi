@@ -2,8 +2,21 @@ package entity
 
 import (
 	"errors"
+	"math"
 	"strings"
 )
+
+// BatchMultipartOverhead is the number of bytes reserved for multipart data beyond the ZIP archive.
+const BatchMultipartOverhead = 64 << 10
+
+// MaxBatchArchiveSize is the largest ZIP size that leaves room for multipart overhead in an int.
+const MaxBatchArchiveSize = math.MaxInt - BatchMultipartOverhead
+
+// DefaultBatchFlowSize is the default maximum uncompressed size of one archived flow, in bytes.
+const DefaultBatchFlowSize = 64 << 20
+
+// MaxBatchFlowSize is the largest permitted flow size, leaving room to read one additional byte.
+const MaxBatchFlowSize = math.MaxInt - 1
 
 // BatchImportRequest holds a ZIP archive and the namespace that determines its target branch.
 type BatchImportRequest struct {
@@ -54,8 +67,9 @@ type BatchFlowResult struct {
 
 // BatchFlowError describes why an individual flow could not be imported or confirmed.
 type BatchFlowError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Code           string         `json:"code"`
+	Message        string         `json:"message"`
+	ChildReference map[string]any `json:"childReference,omitempty"`
 }
 
 var (
@@ -65,7 +79,7 @@ var (
 	ErrDependencyNotImported   = errors.New("dependency not imported")
 )
 
-// BatchArchiveError describes a preflight failure, including the entry path or archive size limit when applicable.
+// BatchArchiveError describes a preflight failure, including the entry path and size limit when applicable.
 type BatchArchiveError struct {
 	Cause     error
 	Message   string

@@ -113,7 +113,7 @@ func TestGitAPIIdentifiesScopeOfWritePermissionDenied(t *testing.T) {
 	}
 }
 
-func TestBatchGitClientsReadFilesAboveResponseSizeLimit(t *testing.T) {
+func TestGitClientsReadFilesAboveResponseSizeLimit(t *testing.T) {
 	const (
 		repository  = "owner/repo"
 		path        = "nifi/versioned-flows/bucket/flow.json"
@@ -124,12 +124,17 @@ func TestBatchGitClientsReadFilesAboveResponseSizeLimit(t *testing.T) {
 	)
 	type flowReader interface {
 		ReadFile(context.Context, string, string, string) (entity.GitFile, error)
+		BranchSHA(context.Context, string, string) (string, error)
 	}
 	for _, provider := range []string{"github", "gitlab"} {
 		t.Run(provider, func(t *testing.T) {
 			transport := gitTestTransport(func(req *http.Request) (*http.Response, error) {
 				var content string
 				switch req.URL.Path {
+				case "/repos/owner/repo/branches/dev":
+					return largeGitFileResponse(fmt.Sprintf(`{"commit":{"sha":%q},"extra":"`, ref), encodedSize), nil
+				case "/projects/owner/repo/repository/branches/dev":
+					return largeGitFileResponse(fmt.Sprintf(`{"commit":{"id":%q},"extra":"`, ref), encodedSize), nil
 				case "/repos/owner/repo/contents/" + path:
 					content = fmt.Sprintf(`{"type":"file","path":%q,"sha":%q,"encoding":"none","content":""}`, path, blob)
 				case "/repos/owner/repo/contents/nifi/versioned-flows/bucket":
@@ -147,25 +152,25 @@ func TestBatchGitClientsReadFilesAboveResponseSizeLimit(t *testing.T) {
 				}
 				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(content))}, nil
 			})
-			var bounded, batch flowReader
+			var git flowReader
 			if provider == "github" {
 				api := NewGitHub("https://github.example.com", "test-token")
 				api.client.Transport = transport
-				bounded, batch = api, api.WithoutResponseSizeLimit()
+				git = api
 			} else {
 				api := NewGitLab("https://gitlab.example.com", "test-token")
 				api.client.Transport = transport
-				bounded, batch = api, api.WithoutResponseSizeLimit()
+				git = api
 			}
-			if _, err := bounded.ReadFile(t.Context(), repository, ref, path); !errors.Is(err, entity.ErrGitProvider) {
-				t.Errorf("bounded ReadFile() error = %v, want ErrGitProvider", err)
-			}
-			file, err := batch.ReadFile(t.Context(), repository, ref, path)
+			file, err := git.ReadFile(t.Context(), repository, ref, path)
 			if err != nil || len(file.Content) != decodedSize {
-				t.Fatalf("batch ReadFile() = %d bytes, %v; want %d bytes, nil", len(file.Content), err, decodedSize)
+				t.Fatalf("ReadFile() = %d bytes, %v; want %d bytes, nil", len(file.Content), err, decodedSize)
 			}
 			if file.Content[0] != 0 || file.Content[len(file.Content)-1] != 0 {
 				t.Errorf("decoded file starts with %d and ends with %d, want zero bytes", file.Content[0], file.Content[len(file.Content)-1])
+			}
+			if sha, err := git.BranchSHA(t.Context(), repository, "dev"); !errors.Is(err, entity.ErrGitProvider) {
+				t.Errorf("BranchSHA() = %q, %v; want ErrGitProvider", sha, err)
 			}
 		})
 	}

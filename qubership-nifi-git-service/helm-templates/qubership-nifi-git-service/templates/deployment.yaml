@@ -87,6 +87,8 @@ spec:
               value: '{{ .Values.BATCH_ARCHIVE_ROOT | replace "'" "''" }}'
             - name: BATCH_ARCHIVE_SIZE
               value: '{{ .Values.BATCH_ARCHIVE_SIZE | int64 }}'
+            - name: BATCH_FLOW_SIZE
+              value: '{{ .Values.BATCH_FLOW_SIZE | int64 }}'
             - name: LOG_LEVEL
               value: '{{ .Values.LOG_LEVEL }}'
             - name: MONITORING_ENABLED

@@ -94,6 +94,7 @@ func testSettings() config.Settings {
 		ListenAddr:       ":8080",
 		BatchArchiveRoot: "/",
 		BatchArchiveSize: 25 << 20,
+		BatchFlowSize:    64 << 20,
 	}
 }
 

@@ -22,6 +22,7 @@ type Settings struct {
 	ListenAddr        string
 	BatchArchiveRoot  string
 	BatchArchiveSize  int
+	BatchFlowSize     int
 	MonitoringEnabled bool
 }
 
@@ -55,7 +56,7 @@ func Load() (Settings, error) {
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = ":8080"
 	}
-	cfg.BatchArchiveRoot = "/"
+	cfg.BatchArchiveRoot = "nifi/versioned-flows"
 	if root, present := os.LookupEnv("BATCH_ARCHIVE_ROOT"); present {
 		cfg.BatchArchiveRoot = root
 	}
@@ -65,8 +66,15 @@ func Load() (Settings, error) {
 	cfg.BatchArchiveSize = 25 << 20
 	if size, present := os.LookupEnv("BATCH_ARCHIVE_SIZE"); present {
 		cfg.BatchArchiveSize, err = strconv.Atoi(size)
-		if err != nil || cfg.BatchArchiveSize <= 0 {
-			return Settings{}, errors.New("BATCH_ARCHIVE_SIZE must be a positive integer")
+		if err != nil || cfg.BatchArchiveSize <= 0 || cfg.BatchArchiveSize > entity.MaxBatchArchiveSize {
+			return Settings{}, fmt.Errorf("BATCH_ARCHIVE_SIZE must be between 1 and %d bytes", entity.MaxBatchArchiveSize)
+		}
+	}
+	cfg.BatchFlowSize = entity.DefaultBatchFlowSize
+	if size, present := os.LookupEnv("BATCH_FLOW_SIZE"); present {
+		cfg.BatchFlowSize, err = strconv.Atoi(size)
+		if err != nil || cfg.BatchFlowSize <= 0 || cfg.BatchFlowSize > entity.MaxBatchFlowSize {
+			return Settings{}, fmt.Errorf("BATCH_FLOW_SIZE must be between 1 and %d bytes", entity.MaxBatchFlowSize)
 		}
 	}
 	if enabled, present := os.LookupEnv("MONITORING_ENABLED"); present {

@@ -2,8 +2,11 @@ package config
 
 import (
 	"errors"
+	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
 
@@ -15,6 +18,7 @@ func TestLoad(t *testing.T) {
 		listenAddr  string
 		archiveRoot string
 		archiveSize string
+		flowSize    string
 		monitoring  string
 		want        Settings
 	}{
@@ -22,8 +26,9 @@ func TestLoad(t *testing.T) {
 			name:        "github with custom listen address and batch archive settings",
 			apiURL:      "https://github.example.com/api/v3///",
 			listenAddr:  ":9090",
-			archiveRoot: "nifi/versioned-flows",
+			archiveRoot: "custom/flows",
 			archiveSize: "52428800",
+			flowSize:    "100663296",
 			monitoring:  "true",
 			want: Settings{
 				Provider:          "github",
@@ -32,8 +37,9 @@ func TestLoad(t *testing.T) {
 				GitToken:          "github-git-token",
 				ServiceToken:      "github-service-token",
 				ListenAddr:        ":9090",
-				BatchArchiveRoot:  "nifi/versioned-flows",
+				BatchArchiveRoot:  "custom/flows",
 				BatchArchiveSize:  52428800,
+				BatchFlowSize:     100663296,
 				MonitoringEnabled: true,
 			},
 		},
@@ -47,8 +53,9 @@ func TestLoad(t *testing.T) {
 				GitToken:         "gitlab-git-token",
 				ServiceToken:     "gitlab-service-token",
 				ListenAddr:       ":8080",
-				BatchArchiveRoot: "/",
+				BatchArchiveRoot: "nifi/versioned-flows",
 				BatchArchiveSize: 26214400,
+				BatchFlowSize:    67108864,
 			},
 		},
 		{
@@ -56,6 +63,7 @@ func TestLoad(t *testing.T) {
 			apiURL:      "https://gitlab.example.com/api/v4",
 			archiveRoot: "/",
 			archiveSize: "1",
+			flowSize:    "1",
 			monitoring:  "false",
 			want: Settings{
 				Provider:         "gitlab",
@@ -66,6 +74,24 @@ func TestLoad(t *testing.T) {
 				ListenAddr:       ":8080",
 				BatchArchiveRoot: "/",
 				BatchArchiveSize: 1,
+				BatchFlowSize:    1,
+			},
+		},
+		{
+			name:        "largest archive and flow size limits",
+			apiURL:      "https://gitlab.example.com/api/v4",
+			archiveSize: strconv.Itoa(math.MaxInt - (64 << 10)),
+			flowSize:    strconv.Itoa(math.MaxInt - 1),
+			want: Settings{
+				Provider:         "gitlab",
+				APIURL:           "https://gitlab.example.com/api/v4",
+				Repository:       "platform/data/nifi-flows",
+				GitToken:         "gitlab-git-token",
+				ServiceToken:     "gitlab-service-token",
+				ListenAddr:       ":8080",
+				BatchArchiveRoot: "nifi/versioned-flows",
+				BatchArchiveSize: math.MaxInt - (64 << 10),
+				BatchFlowSize:    math.MaxInt - 1,
 			},
 		},
 	}
@@ -83,6 +109,9 @@ func TestLoad(t *testing.T) {
 			}
 			if tt.archiveSize != "" {
 				t.Setenv("BATCH_ARCHIVE_SIZE", tt.archiveSize)
+			}
+			if tt.flowSize != "" {
+				t.Setenv("BATCH_FLOW_SIZE", tt.flowSize)
 			}
 			if tt.monitoring != "" {
 				t.Setenv("MONITORING_ENABLED", tt.monitoring)
@@ -115,9 +144,10 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 	const repositoryError = "GIT_REPOSITORY must be a full repository path"
 	const gitTokenError = "GIT_TOKEN_PATH must point to a nonempty token file"
 	const serviceTokenError = "SERVICE_TOKEN_PATH must point to a nonempty token file"
-	const rootError = "BATCH_ARCHIVE_ROOT must be / or a safe relative ZIP directory"
-	const sizeError = "BATCH_ARCHIVE_SIZE must be a positive integer"
 	const monitoringError = "MONITORING_ENABLED must be a boolean"
+	const rootError = "BATCH_ARCHIVE_ROOT must be / or a safe relative ZIP directory"
+	sizeError := fmt.Sprintf("BATCH_ARCHIVE_SIZE must be between 1 and %d bytes", math.MaxInt-(64<<10))
+	flowSizeError := fmt.Sprintf("BATCH_FLOW_SIZE must be between 1 and %d bytes", math.MaxInt-1)
 
 	tests := []struct {
 		name      string
@@ -160,6 +190,14 @@ func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 		{"fractional archive size", "BATCH_ARCHIVE_SIZE", "1.5", sizeError},
 		{"archive size with units", "BATCH_ARCHIVE_SIZE", "1MiB", sizeError},
 		{"archive size overflow", "BATCH_ARCHIVE_SIZE", "999999999999999999999", sizeError},
+		{"archive size exceeds multipart-safe maximum", "BATCH_ARCHIVE_SIZE", strconv.Itoa(math.MaxInt - (64 << 10) + 1), sizeError},
+		{"empty flow size", "BATCH_FLOW_SIZE", "", flowSizeError},
+		{"zero flow size", "BATCH_FLOW_SIZE", "0", flowSizeError},
+		{"negative flow size", "BATCH_FLOW_SIZE", "-1", flowSizeError},
+		{"fractional flow size", "BATCH_FLOW_SIZE", "1.5", flowSizeError},
+		{"flow size with units", "BATCH_FLOW_SIZE", "1MiB", flowSizeError},
+		{"flow size overflow", "BATCH_FLOW_SIZE", "999999999999999999999", flowSizeError},
+		{"flow size exceeds safe maximum", "BATCH_FLOW_SIZE", strconv.Itoa(math.MaxInt), flowSizeError},
 		{"invalid monitoring flag", "MONITORING_ENABLED", "enabled", monitoringError},
 		{"empty monitoring flag", "MONITORING_ENABLED", "", monitoringError},
 	}
@@ -207,7 +245,7 @@ func setTokenFile(t *testing.T, variable, token string) {
 
 func clearOptionalEnvironment(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"BATCH_ARCHIVE_ROOT", "BATCH_ARCHIVE_SIZE", "MONITORING_ENABLED"} {
+	for _, name := range []string{"BATCH_ARCHIVE_ROOT", "BATCH_ARCHIVE_SIZE", "BATCH_FLOW_SIZE", "MONITORING_ENABLED"} {
 		t.Setenv(name, "")
 		if err := os.Unsetenv(name); err != nil {
 			t.Fatalf("unset %s: %v", name, err)

@@ -9,14 +9,14 @@ import (
 	"github.com/Netcracker/qubership-nifi/qubership-nifi-git-service/internal/entity"
 )
 
-// ImportBatch validates the archive and imports its flows in dependency order.
+// ImportBatch validates the ZIP and its uncompressed flow sizes before importing flows in dependency order.
 // Request validation and target lookup errors are returned directly. Once processing starts,
 // it returns an outcome for every flow in the archive.
-func (s Flows) ImportBatch(ctx context.Context, request entity.BatchImportRequest, archiveRoot string, maxArchiveSize int) (entity.BatchImportResponse, error) {
+func (s Flows) ImportBatch(ctx context.Context, request entity.BatchImportRequest, archiveRoot string, maxArchiveSize, maxFlowSize int) (entity.BatchImportResponse, error) {
 	if !entity.ValidNamespace(request.Namespace) {
 		return entity.BatchImportResponse{}, entity.ErrInvalidFlowRequest
 	}
-	flows, err := readBatchArchive(ctx, request.Archive, archiveRoot, maxArchiveSize)
+	flows, err := readBatchArchive(ctx, request.Archive, archiveRoot, maxArchiveSize, maxFlowSize)
 	if err != nil {
 		return entity.BatchImportResponse{}, err
 	}
@@ -74,7 +74,7 @@ func (s Flows) ImportBatch(ctx context.Context, request entity.BatchImportReques
 			}
 			verifiedHead = head
 		}
-		original, err := readArchiveEntry(ctx, flow.entry)
+		original, err := readArchiveEntry(ctx, flow.entry, maxFlowSize)
 		if err != nil {
 			status := entity.BatchFlowStatusFailed
 			if ctx.Err() != nil {
@@ -129,6 +129,10 @@ func batchFailureStatus(err error) entity.BatchFlowStatus {
 
 func batchFailureResult(path string, status entity.BatchFlowStatus, err error) entity.BatchFlowResult {
 	_, detail := entity.DescribeImportError(err)
+	var childError *entity.ChildReferenceError
+	if errors.As(err, &childError) {
+		detail.ChildReference = childError.Reference
+	}
 	switch {
 	case errors.Is(err, context.Canceled):
 		detail.Message = "The import operation was canceled."
